@@ -1,8 +1,49 @@
 # ClauseLens architecture — Day 2 plan
 
-Status: design only. The application still exposes only the Day 1 `/health`
-endpoint. Everything below describes future implementation; no database models,
-audit routes, document parser, retrieval engine, or LLM integration is added here.
+Status: the Day 2 target design, with the Day 3 subset noted below. The application
+still exposes only the Day 1 `/health` endpoint. Configuration, ORM foundations,
+strict schemas, and plain-text chunking now exist; audit routes, PDF parsing,
+retrieval, deterministic risk evaluation, and LLM integration remain planned.
+
+## Day 3 implementation subset
+
+The current models implement the requested core fields, with these names mapped
+to the broader target design below:
+
+| Day 3 field | Day 2 target equivalent |
+| --- | --- |
+| `Document.filename` | Source filename, sensitive metadata; never log it |
+| `Document.raw_text` | `documents.source_text` |
+| `Document.overall_risk_score` | `documents.risk_score` (nullable until evaluated) |
+| `Clause.clause_index` | `clauses.ordinal` (zero-based) |
+| `Clause.start_offset`, `Clause.end_offset` | `clauses.source_start`, `clauses.source_end` |
+| `AuditFinding.citation_text` | `audit_findings.source_quote` |
+
+UUID relationships, unique per-document clause indexes, valid severity values,
+and same-document citation foreign keys are enforced. Rules currently use a
+single `rule_id` primary key for v1. Versioned playbook snapshots, ownership,
+routing/status metadata, PDF page spans, citation-span validation, evaluation
+status, migrations, and authentication remain future work and are prerequisites
+before real-user audits. No table creation or extension provisioning runs at
+import. PostgreSQL uses an unbounded nullable `vector` placeholder; vector model
+dimensions and indexes remain undecided. In-memory SQLite tests substitute JSON
+only to exercise ORM relationships and constraints; they do not test PostgreSQL
+vector operations, retrieval, or PostgreSQL timestamp behavior.
+
+Current `ClauseChunk.text` includes the heading and all separator whitespace;
+`raw_text[start_offset:end_offset] == text` exactly. `heading` is the original
+heading line without its line terminator, or null for preambles/paragraphs.
+The chunker does not infer a legal hierarchy: numbered subclauses become separate
+chunks, and short all-caps lines are heading candidates. Numbered lists and
+all-caps body lines can therefore produce extra boundaries; PDF layout and more
+advanced segmentation are deferred. Strict schemas currently limit document
+types to the three v1 types as requested; a future playbook registry must supply
+boundary validation when runtime support is generalized to new JSON playbooks.
+
+Reference implementation guidance:
+[SQLAlchemy engine construction](https://docs.sqlalchemy.org/en/20/core/engines.html),
+[Pydantic settings sources](https://docs.pydantic.dev/latest/concepts/pydantic_settings/),
+and [pgvector SQLAlchemy types](https://github.com/pgvector/pgvector-python#sqlalchemy).
 
 ## Support model and MVP boundary
 

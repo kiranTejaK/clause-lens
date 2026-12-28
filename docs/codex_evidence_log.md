@@ -7,6 +7,7 @@ pending links after the corresponding commit or pull request exists.
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-26 | Day 1 — Understand & Plan | Create initial scaffold, repository conventions, health endpoint, and validation tooling | Repository scaffolding, documentation, code generation, terminal validation | GPT-6; reasoning effort not exposed by runtime | Use the current session model for a small, bounded scaffold; keep business logic for later stages | Pending first commit/PR |
 | 2026-12-27 | Day 2 — Understand & Plan | Define two-tier support, architecture, 15-rule v1 playbook, and three synthetic golden contracts with exact expected findings | Architecture planning, structured fixture authoring, source-grounded design review, terminal validation | Actual session: GPT-6; reasoning effort not exposed. Requested alternatives: GPT-6.1 Sol (medium) or GPT-6.3 Astra (medium), neither verified as active | Keep routing and playbooks data-driven, separate deterministic decisions from extraction, and define traceable golden expectations before implementation; record available runtime metadata rather than claim an unverified model selection | Pending commit/PR |
+| 2026-12-28 | Day 3 — Build | Implement environment config, lazy-connect database foundations, four ORM models, strict Pydantic schemas, exact-offset clause chunking, and offline unit tests | Code generation, architecture reconciliation, dependency management, edge-case testing, terminal validation | GPT-6; reasoning effort not exposed by runtime | Keep source citations deterministic and data validation strict; test persistence constraints in memory and block connections during fresh-import verification without requiring live PostgreSQL or Redis | Pending commit/PR |
 
 Day 1 validation: `uv run ruff check .` passed; `uv run pytest` passed (1 test)
 on Python 3.14.2. The test run emitted one upstream Starlette deprecation warning
@@ -19,3 +20,14 @@ check verified 15 unique rules, five per type, required fields and severities,
 and all nine expected findings' rule references, headings, and verbatim quotes.
 No auditor behavior is tested yet. All contract fixtures were authored from
 scratch using fictional role labels and contain no real PII or secrets.
+
+Day 3 validation: `uv sync` completed; `uv run ruff check .` passed;
+`uv run pytest` with `UV_OFFLINE=1` passed all 54 tests on Python 3.14.2.
+Coverage includes all three contracts' exact source spans and golden clause
+quotes, heading patterns and paragraph fallback, Unicode and CRLF/CR offsets,
+all 15 playbook rules, strict schema rejection cases, environment precedence,
+SQLite ORM constraints and cleanup, PostgreSQL DDL compilation, and a fresh
+database import/session check with pool and socket connection attempts blocked.
+No live PostgreSQL or Redis was required. The existing upstream Starlette
+TestClient deprecation warning remains. PostgreSQL vector operations and actual
+database connectivity are intentionally outside these offline checks.
