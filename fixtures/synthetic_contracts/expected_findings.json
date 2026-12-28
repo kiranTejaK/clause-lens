@@ -1,0 +1,62 @@
+{
+  "rental_agreement_sample.txt": {
+    "document_type": "rental_agreement",
+    "expected_findings": [
+      {
+        "rule_id": "RENT-001",
+        "clause_heading": "3. Minimum Occupancy and Early Exit",
+        "source_quote": "Tenant-A is subject to an 18-month lock-in period. If Tenant-A leaves during\nthat period, all rent remaining in the lock-in period becomes payable immediately."
+      },
+      {
+        "rule_id": "RENT-002",
+        "clause_heading": "4. Ordinary Termination Notice",
+        "source_quote": "After the lock-in period, Tenant-A must give 90 days' written notice to end the\ntenancy, while Landlord-A may end it on 15 days' written notice."
+      },
+      {
+        "rule_id": "RENT-003",
+        "clause_heading": "5. Security Deposit",
+        "source_quote": "A mandatory\nnon-refundable cleaning deduction of USD 800 will be retained from the deposit\nregardless of the condition of the unit or actual cleaning costs."
+      }
+    ]
+  },
+  "job_offer_sample.txt": {
+    "document_type": "job_offer",
+    "expected_findings": [
+      {
+        "rule_id": "JOB-001",
+        "clause_heading": "3. Post-Employment Competition Restriction",
+        "source_quote": "For 24 months after employment ends, Candidate-A must not work for any business\nthat competes with Employer-A anywhere in the world, in any role."
+      },
+      {
+        "rule_id": "JOB-002",
+        "clause_heading": "4. Ownership of Inventions",
+        "source_quote": "Candidate-A assigns to Employer-A all inventions, software, and creative work\nmade during employment, including unrelated personal projects created outside\nworking hours without employer equipment or resources."
+      },
+      {
+        "rule_id": "JOB-003",
+        "clause_heading": "5. Service Bond and Departure Payment",
+        "source_quote": "Leaving before that date\nrequires payment of a fixed USD 12,000 departure penalty, unrelated to documented\ntraining costs and not reduced by months of service completed."
+      }
+    ]
+  },
+  "general_agreement_sample.txt": {
+    "document_type": "general_agreement",
+    "expected_findings": [
+      {
+        "rule_id": "GEN-001",
+        "clause_heading": "3. Client Termination and Amendments",
+        "source_quote": "Client-A may terminate this agreement for convenience immediately and may amend\nthe service scope at its sole discretion without Provider-A's consent."
+      },
+      {
+        "rule_id": "GEN-002",
+        "clause_heading": "4. Liability and Indemnification",
+        "source_quote": "Provider-A accepts unlimited liability for all losses arising from this agreement\nand must indemnify Client-A even for losses caused by Client-A's own negligence."
+      },
+      {
+        "rule_id": "GEN-003",
+        "clause_heading": "5. Term and Automatic Renewal",
+        "source_quote": "At the end of each service period this agreement automatically renews for another\nfixed three-month term without an advance reminder. No cancellation deadline or\ncancellation channel is specified for Provider-A."
+      }
+    ]
+  }
+}

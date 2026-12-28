@@ -1,0 +1,49 @@
+SYNTHETIC FREELANCE SERVICES AGREEMENT — EVALUATION FIXTURE ONLY
+All parties, project details, amounts, and terms below are fictional.
+
+1. Parties and Services
+Client-A engages Provider-A to prepare a fictional internal reporting dashboard
+and a short operating guide. The initial service period runs from 1 January 2027
+to 31 March 2027. Provider-A works independently and chooses the working method.
+Deliverables will be reviewed against a written checklist agreed at kickoff.
+
+2. Fees and Payment
+The total initial-period fee is USD 3,000, payable in three equal monthly
+installments. Renewal periods use the same monthly price. There are no late
+penalties, cancellation charges, hidden schedules, or automatic fee increases.
+Expenses and additional services require a separately signed scope and price.
+
+3. Client Termination and Amendments
+Client-A may terminate this agreement for convenience immediately and may amend
+the service scope at its sole discretion without Provider-A's consent. Provider-A
+has no corresponding convenience termination right or penalty-free exit from an
+amended scope. Completed services remain payable at the stated price.
+
+4. Liability and Indemnification
+Provider-A accepts unlimited liability for all losses arising from this agreement
+and must indemnify Client-A even for losses caused by Client-A's own negligence.
+No monetary cap applies to ordinary contractual claims against Provider-A.
+Client-A's own liability is limited to fees paid in the initial service period.
+
+5. Term and Automatic Renewal
+At the end of each service period this agreement automatically renews for another
+fixed three-month term without an advance reminder. No cancellation deadline or
+cancellation channel is specified for Provider-A. Renewals retain the same scope
+and price except for changes permitted by clause 3.
+
+6. Deliverables and Confidentiality
+Client-A receives rights to the paid-for dashboard deliverables. Provider-A keeps
+pre-existing tools and unrelated work. Each party protects the other's non-public
+information, excluding public information and independently developed knowledge.
+Neither party may disclose the other's material except for the agreed services.
+
+7. Dispute Discussion
+The parties will first discuss a dispute in good faith and may jointly choose
+remote mediation with equally shared mediation costs. This agreement imposes no
+mandatory arbitration, one-sided arbitrator selection, or exclusive distant venue.
+Each party otherwise retains access to a competent forum under applicable rules.
+
+8. Records
+Each party receives the scope checklist and a copy of these terms. Real names,
+addresses, contact details, and signatures are intentionally absent from this
+synthetic fixture; it is not intended for execution or legal use.

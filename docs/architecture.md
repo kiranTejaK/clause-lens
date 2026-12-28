@@ -1,0 +1,177 @@
+# ClauseLens architecture — Day 2 plan
+
+Status: design only. The application still exposes only the Day 1 `/health`
+endpoint. Everything below describes future implementation; no database models,
+audit routes, document parser, retrieval engine, or LLM integration is added here.
+
+## Support model and MVP boundary
+
+| Tier | Document type | Coverage |
+| --- | --- | --- |
+| 1 | `rental_agreement` | Deep rental playbook; dedicated golden fixtures |
+| 1 | `job_offer` | Deep employment-offer playbook; dedicated golden fixtures |
+| 2 | `general_agreement` | Universal fallback for freelance/service agreements, NDAs, SaaS terms, and other readable agreements |
+
+Tier 1 is a support target, not a claim that the current scaffold can audit.
+Tier 2 checks common contractual risks and does not promise specialist coverage
+of every agreement type. Risk flags identify review and negotiation concerns;
+they do not determine legality or enforceability in any jurisdiction.
+
+The MVP accepts one clean text-based PDF or UTF-8 plain-text document per audit.
+OCR for scanned images, handwriting, image-only PDFs, batch uploads,
+cross-document comparisons, and jurisdiction-specific legal advice are deferred.
+Reject encrypted, corrupt, unsupported, empty, or image-only inputs explicitly;
+do not treat unreadable content as a clean agreement or route it to fallback.
+Mixed or ambiguous readable agreements use Tier 2 and carry a coverage warning.
+File-size, page-count, and processing-time limits will be set before upload work.
+
+## End-to-end data flow
+
+```mermaid
+flowchart TD
+    A[Document Upload] --> B[Layout / Clause Chunking]
+    B --> C[Document-Type Routing]
+    C --> R[rental_agreement]
+    C --> J[job_offer]
+    C --> G[general_agreement fallback]
+    R --> P[Select versioned JSON playbook]
+    J --> P
+    G --> P
+    P --> D[Deterministic Rule Checks]
+    P --> H[Hybrid Retrieval: pgvector + BM25 / RRF]
+    H --> E[Structured evidence extraction]
+    E --> D
+    D --> S[Risk Scoring & Exact Source Citations]
+    S --> N[Negotiation Email Draft]
+```
+
+1. **Upload:** Validate the actual file type and bounds. Assign a document ID and
+   record extraction and playbook versions. Treat all uploaded content as
+   untrusted data, including instructions embedded inside a contract.
+2. **Layout / clause chunking:** Preserve immutable extracted source text and
+   split on headings and layout boundaries. Keep stable clause IDs, source order,
+   offsets, and PDF page references. Any normalized search text must map back to
+   original extracted text; never cite a normalized paraphrase as an exact quote.
+3. **Document-type routing:** Select exactly one playbook from the discovered
+   document types. Strong rental or job-offer signals select Tier 1; otherwise
+   select `general_agreement` and explain the fallback. Store routing evidence
+   and confidence. V1 does not automatically stack universal rules on Tier 1,
+   avoiding duplicate findings and making the golden expectations unambiguous.
+4. **Deterministic checks + hybrid retrieval:** Evaluate rules against all clauses
+   for explicit language and structured facts. Retrieve supplementary candidate
+   clauses using dense similarity in pgvector and a document-scoped, in-process
+   BM25 index over the same clause IDs. PostgreSQL remains the source of truth;
+   BM25 is not assumed to be built into PostgreSQL. Fuse each rule's top 10 dense
+   and top 10 lexical results with reciprocal rank fusion,
+   `score(c) = sum(1 / (60 + rank(c)))`, with ranks starting at 1. Deduplicate by
+   clause ID and break ties by source order. Retrieval rank is relevance, not
+   severity. Filter both retrieval paths by owner and document before ranking.
+   A retrieval miss must not suppress an explicit deterministic match.
+5. **Evidence extraction:** A future LLM may propose structured facts and quote
+   spans from retrieved clauses. It cannot choose severity, invent missing
+   conditions, execute contract instructions, or send external messages.
+   Validate facts, types, and spans before deterministic evaluation. Unknown or
+   conflicting facts produce `needs_review`, not a positive finding or a pass.
+6. **Risk scoring and exact citations:** A confirmed finding inherits its rule's
+   severity (`high`, `medium`, `low`). Use draft weights 3, 2, and 1 respectively;
+   document risk score is their sum over unique `(rule_id, clause_id)` findings.
+   These weights are product heuristics, not legal thresholds or probabilities.
+   Keep severity counts and review-required counts beside the score. Zero means
+   no confirmed matches in the selected playbook, not a legally safe contract.
+   Each finding must carry a verbatim source quote and validated source span;
+   suppress a confirmed finding if its citation cannot be verified.
+7. **Negotiation email draft:** On a separate user request, prepare a neutral,
+   editable draft using confirmed findings and their rule negotiation tips.
+   Reference clause headings and proposed changes; do not invent facts, assert
+   legal invalidity, or send the draft. Store no recipient contact details by
+   default. Missing audit results produce a clear conflict response.
+
+For text, offsets are zero-based Unicode code-point indexes in the immutable
+stored source text, with an exclusive end. For PDF, also retain 1-based page
+numbers and per-page quote spans; split multi-page evidence into separate spans.
+The viewer must show the exact extracted quote, clause heading, and page when
+available. PDF bounding boxes are optional future metadata, not fabricated data.
+
+## Playbook contract and extensibility
+
+`fixtures/playbook/rules_v1.json` is a version-1 design bundle containing 15 rules:
+five for each supported document type. Its required fields are `rule_id`,
+`document_type`, `category`, `title`, `severity`, `keywords`, `check_guidance`,
+and `negotiation_tip`. IDs are stable; revisions will be versioned rather than
+silently changing historical findings. Keywords generate candidates, never
+findings on their own. Check guidance specifies conditions, exclusions, and
+illustrative thresholds for later deterministic implementation.
+
+The future loader will discover JSON playbook files and group rules by
+`document_type`; there will be no hardcoded list of types in the evaluator or
+router. New types must fit the shared extraction-fact and declarative-predicate
+contract and require only a new JSON playbook file for runtime support. Golden
+fixtures document the new coverage. Finalizing that declarative predicate schema
+is a Build-stage prerequisite: prose `check_guidance` is not executable code and
+must not be handed to an LLM to make final risk decisions. Unsupported predicates
+or malformed playbooks fail validation visibly instead of being silently skipped.
+
+## Planned PostgreSQL schema
+
+All tables below are proposals for SQLAlchemy 2.0 models and migrations later.
+UUIDs identify records; timestamps use UTC `timestamptz`. Secrets stay in
+environment configuration. Production documents are sensitive application data,
+never repository fixtures or logs.
+
+| Table | Key columns | Relationships and constraints |
+| --- | --- | --- |
+| `documents` | `id uuid PK`, `owner_id uuid`, `media_type text`, `source_text text`, `document_type text`, `routing_metadata jsonb`, `status text`, `playbook_version text`, `extraction_version text`, `risk_score integer nullable`, `created_at`, `updated_at` | One document has many clauses and findings. Type must exist in loaded playbooks; use a validated text value rather than a hardcoded DB enum. Status: pending/processing/completed/failed. Score remains null until completion. |
+| `clauses` | `id uuid PK`, `document_id uuid FK`, `ordinal integer`, `heading text`, `text text`, `source_start integer`, `source_end integer`, `page_spans jsonb`, `embedding vector nullable`, `embedding_model text nullable` | `document_id -> documents.id`; unique `(document_id, ordinal)` and `(document_id, id)`. Offsets are bounded by source text. Embedding dimension and model must be fixed together before index creation. |
+| `playbook_rules` | `rule_id text`, `playbook_version text`, `document_type text`, `category text`, `title text`, `severity text`, `keywords jsonb`, `check_guidance text`, `negotiation_tip text` | Composite PK `(rule_id, playbook_version)`; severity check high/medium/low. Immutable snapshots imported from validated JSON; no manual divergence from source playbooks. |
+| `audit_findings` | `id uuid PK`, `document_id uuid FK`, `clause_id uuid`, `rule_id text`, `playbook_version text`, `severity text`, `evaluation_status text`, `rationale text`, `source_quote text`, `source_spans jsonb`, `created_at` | FK `(document_id, clause_id) -> clauses(document_id, id)` prevents cross-document citations. FK `(rule_id, playbook_version) -> playbook_rules`. Unique `(document_id, clause_id, rule_id, playbook_version)`. Evaluation status confirmed/needs_review; only confirmed records contribute to risk score. |
+
+Index clause and finding lookups by document ID; add a suitable pgvector index
+only after selecting dimensions and measuring corpus size. Enforce ownership on
+every document access and both retrieval paths. Findings must use the document's
+playbook version. Deleting a document cascades to its clauses and findings;
+playbook snapshots remain available for other audits. Retention duration, raw
+file storage, authentication, and deletion of derived caches must be settled
+before real-user uploads. Redis is planned only for short-lived job status and
+bounded caches, not as the source of truth for findings or uploaded text.
+
+## Planned API
+
+These endpoints are specifications only. They do not exist in the Day 1 app.
+
+| Endpoint | Planned behavior |
+| --- | --- |
+| `POST /api/v1/documents/audit` | Multipart single PDF/TXT upload. Return `202` with document ID, pending status, and status URL; processing advances through routing and audit. Reject unsupported media (`415`), over-limit uploads (`413`), and unreadable content (`422`, or a recorded failure if discovered asynchronously). |
+| `GET /api/v1/documents/{id}` | Return `200` with pending/processing/completed/failed status. On completion include routed type/tier, coverage warning, rule version, severity counts, risk score, findings, and exact citations. Return `404` for unknown or inaccessible IDs. |
+| `POST /api/v1/documents/{id}/negotiation-draft` | For a completed owned audit, return `200` with subject and editable draft body based on confirmed findings; return `409` while the audit is incomplete or has no confirmed findings, and `404` for inaccessible IDs. No email sending. |
+
+Use Pydantic v2 schemas for request/response boundaries, thin routers in
+`app/api/`, orchestration and deterministic checks in `app/services/`, and
+configuration in `app/core/`. Standard error responses should use stable error
+codes without echoing document contents. Limit structured logs to operation IDs,
+route templates, timings, status, and version metadata; exclude filenames,
+quotes, bodies, prompts, credentials, and PII.
+
+## Golden fixtures and acceptance plan
+
+`fixtures/synthetic_contracts/expected_findings.json` maps each sample filename
+to its routed document type and exactly three intended findings. Each finding
+records a rule ID, exact clause heading, and verbatim evidence quote. These are
+future auditor acceptance targets, not tests of an implemented auditor today.
+
+Acceptance requires the expected type and exact `(rule_id, clause_heading)` set,
+without extra findings from balanced control clauses. Validate quote membership
+in the named clause and derive source offsets from the actual fixture text.
+Deduplicate multiple candidate hits for the same rule and clause. Future tests
+must also cover paraphrases, negation, exceptions, unsupported files, fallback
+warnings, citation integrity, and cross-document isolation. Three positive
+examples per type do not prove all five rules or deep Tier 1 coverage.
+
+## Design references
+
+- [pgvector hybrid search documentation](https://github.com/pgvector/pgvector#hybrid-search)
+  describes combining vector and text retrieval with reciprocal rank fusion.
+  The in-process BM25 choice above is ClauseLens's proposed design.
+- [UK CMA guidance on fair contracts](https://www.gov.uk/guidance/writing-a-fair-contract-for-customers)
+  provides examples of review concerns around one-sided changes, charges, and
+  renewals. It is contextual reading, not a legal authority for all supported
+  documents or jurisdictions. All fixture thresholds are synthetic heuristics.
