@@ -16,11 +16,19 @@ whitespace-only input and unknown overrides are rejected. A validated override
 selects one playbook; it never stacks Tier 1 and Tier 2 rules.
 
 Routing counts distinct case-insensitive, bounded domain signals once each.
-Tier 1 requires at least two signals and a margin of at least two over the other
-domain. Weak or mixed evidence selects `general_agreement`. This is a conservative
+Specialist routing requires at least two signals and a margin of at least two
+over the runner-up domain. Weak or mixed evidence selects `general_agreement`.
+This is a conservative
 lexical heuristic, not document understanding; negated domain mentions and
-unusual wording can still affect routing. The schema's three-type boundary and
-future registry extension work described below remain unchanged.
+unusual wording can still affect routing. The loader discovers sorted `*.json`
+files in `fixtures/playbook/` (or an explicit directory). Rules may declare
+`routing_signals`; signals are grouped by `document_type` and deduplicated after
+normalization. A new JSON playbook containing a new type, rules, and at least two
+distinct signals is routable without Python edits. The general fallback does
+not compete for specialist signal scores. Duplicate rule IDs across files fail
+validation. Each audit uses one loaded registry for routing and rule selection.
+Schemas validate snake-case type identifiers; overrides must also be registered
+in the loaded playbooks. A standalone schema does not perform file I/O.
 
 The JSON playbook now contains optional `match_conditions`. Each condition has
 ANDed `all_patterns`, exclusionary `none_patterns`, and optional `greater_than`
@@ -37,7 +45,10 @@ data and test examples only.
 Search normalization folds case, whitespace, Unicode compatibility characters,
 dash variants, and apostrophe variants without altering source text. Bounded
 literal keywords gate candidates; declarative patterns then narrow them to
-explicit risk signals. Headings are excluded from matching evidence. Rules
+explicit risk signals. Short label-only headings are excluded from evidence;
+sentence-like numbered provisions are preserved even when chunking labels the
+whole provision as a heading. Sentence punctuation, obligation wording, common
+operative verbs, and length provide a conservative heuristic distinction. Rules
 without `match_conditions` provide keyword-only review signals; all 15 shipped
 rules include conditions. Loaded JSON is validated through `PlaybookRuleSchema`;
 invalid or duplicate-ID playbooks fail visibly.
@@ -62,7 +73,9 @@ All synthetic contracts and golden expectations remain unchanged. Additional
 positive/negative microcontracts cover every one of the 15 rules. Tuning includes
 bounded phrases, inflected renewal/competitor keywords, numeric notice comparison,
 emergency-access and personal-IP exclusions, and distinguishing actual fees from
-the phrase `penalty-free exit`.
+the phrase `penalty-free exit`. The RENT-001 numeric capture is bound to the
+duration immediately before `month(s) lock-in` or after `lock-in [period] [of]`;
+unrelated lease durations are not used to evaluate its threshold.
 
 The engine is intentionally a limited lexical auditor: it cannot reliably infer
 all exceptions, double negation, spelled-out numeric durations, omitted terms,
@@ -104,9 +117,9 @@ heading line without its line terminator, or null for preambles/paragraphs.
 The chunker does not infer a legal hierarchy: numbered subclauses become separate
 chunks, and short all-caps lines are heading candidates. Numbered lists and
 all-caps body lines can therefore produce extra boundaries; PDF layout and more
-advanced segmentation are deferred. Strict schemas currently limit document
-types to the three v1 types as requested; a future playbook registry must supply
-boundary validation when runtime support is generalized to new JSON playbooks.
+advanced segmentation are deferred. The Day 4 review follow-up replaces the
+original three-type Literal boundary with identifier validation and a discovered
+playbook registry, allowing configured new types through the entire offline path.
 
 Reference implementation guidance:
 [SQLAlchemy engine construction](https://docs.sqlalchemy.org/en/20/core/engines.html),
@@ -211,13 +224,13 @@ silently changing historical findings. The 15 shipped rules use keywords to
 generate candidates and validated `match_conditions` for risk patterns and
 exclusions. Prose check guidance remains broader than the implemented heuristics.
 
-The future loader will discover JSON playbook files and group rules by
+The loader discovers JSON playbook files and groups rules by
 `document_type`; there will be no hardcoded list of types in the evaluator or
 router. New types must fit the shared extraction-fact and declarative-predicate
 contract and require only a new JSON playbook file for runtime support. Golden
 fixtures document the new coverage. Day 4 implements a limited declarative
-predicate schema; the shared registry and richer extraction facts remain future
-work. Prose `check_guidance` is not executable code and must not be handed to an
+predicate schema and a shared routing registry; richer extraction facts remain
+future work. Prose `check_guidance` is not executable code and must not be handed to an
 LLM to make final risk decisions. Unsupported predicates or malformed playbooks
 fail validation visibly instead of being silently skipped.
 

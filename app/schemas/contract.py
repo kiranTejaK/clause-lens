@@ -13,7 +13,10 @@ from pydantic import (
     model_validator,
 )
 
-DocumentType = Literal["rental_agreement", "job_offer", "general_agreement"]
+# Registered types come from playbooks; schemas enforce identifier syntax only.
+DocumentType = Annotated[
+    str, StringConstraints(pattern=r"^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$"),
+]
 Severity = Literal["high", "medium", "low"]
 NonBlankString = Annotated[str, StringConstraints(min_length=1, pattern=r"\S")]
 
@@ -92,6 +95,7 @@ class PlaybookRuleSchema(ContractSchema):
     check_guidance: NonBlankString
     negotiation_tip: NonBlankString
     match_conditions: list[RuleCondition] | None = Field(default=None, min_length=1)
+    routing_signals: list[NonBlankString] = Field(default_factory=list)
 
 
 class AuditFindingSchema(ContractSchema):

@@ -63,7 +63,9 @@ paragraph splitting. It does not normalize whitespace or parse PDF layout.
 
 For offline use, import `audit_contract_text` from `app.services.matcher` and pass
 a filename and raw text; an optional `document_type_override` selects one of the
-three supported types. The result includes clauses, exact citations, findings,
+registered playbook types. New JSON files in `fixtures/playbook/` can declare
+rules and `routing_signals` for additional types; no Python routing changes are
+needed. The result includes clauses, exact citations, findings,
 and a score capped at 100 (high 25, medium 12, low 5 per unique finding).
 An empty document or invalid override raises an error. The 15-rule playbook's
 declarative match conditions are explained in [the architecture](docs/architecture.md).

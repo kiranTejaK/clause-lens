@@ -9,6 +9,7 @@ pending links after the corresponding commit or pull request exists.
 | 2026-12-27 | Day 2 — Understand & Plan | Define two-tier support, architecture, 15-rule v1 playbook, and three synthetic golden contracts with exact expected findings | Architecture planning, structured fixture authoring, source-grounded design review, terminal validation | Actual session: GPT-6; reasoning effort not exposed. Requested alternatives: GPT-6.1 Sol (medium) or GPT-6.3 Astra (medium), neither verified as active | Keep routing and playbooks data-driven, separate deterministic decisions from extraction, and define traceable golden expectations before implementation; record available runtime metadata rather than claim an unverified model selection | Pending commit/PR |
 | 2026-12-28 | Day 3 — Build | Implement environment config, lazy-connect database foundations, four ORM models, strict Pydantic schemas, exact-offset clause chunking, and offline unit tests | Code generation, architecture reconciliation, dependency management, edge-case testing, terminal validation | GPT-6; reasoning effort not exposed by runtime | Keep source citations deterministic and data validation strict; test persistence constraints in memory and block connections during fresh-import verification without requiring live PostgreSQL or Redis | Pending commit/PR |
 | 2026-12-29 | Day 4 — Build & Test | Implement validated playbook loading, two-tier routing, data-driven pattern/keyword matching with exact citations, capped scoring, and golden evaluation | Deterministic service implementation, declarative rule design, regression testing, terminal validation | GPT-6; reasoning effort not exposed by runtime | Keep matching offline and independent of persistence/LLMs; use JSON predicates instead of per-type evaluator branches; test exact positive and negative expectations without modifying synthetic contracts or golden labels | Pending commit/PR |
+| 2026-12-29 | Day 4 — Review follow-up | Address all three @codex review findings: preserve substantive numbered provisions, scope lock-in duration captures, and discover routing types/signals from JSON playbooks | Review-driven fixes, regression testing, configuration/schema integration, terminal validation | GPT-6; reasoning effort not exposed by runtime | Keep exact citations while distinguishing labels from provisions; compare only the lock-in duration; remove fixed-type schema and router barriers so a new JSON file works end to end. Continue on feat/models-and-chunker as directed | Pending commit/PR |
 
 Day 1 validation: `uv run ruff check .` passed; `uv run pytest` passed (1 test)
 on Python 3.14.2. The test run emitted one upstream Starlette deprecation warning
@@ -49,3 +50,17 @@ the JSON conditions now require actual charges/penalties or fee escalation,
 and a regression control covers that phrase. No extra findings remain on the
 three golden fixtures. General accuracy beyond these examples is not established;
 cross-clause facts, complex exceptions, and omitted terms remain limitations.
+
+Day 4 review follow-up validation: `uv run ruff check .` passed and
+`uv run pytest` with `UV_OFFLINE=1` passed all 138 tests on Python 3.14.2.
+Regression tests preserve single-line numbered rent provisions and exact
+citations while still omitting label-only headings. Duration tests include a
+24-month lease with a 6-month lock-in plus a remaining-rent obligation, so the
+unrelated lease term cannot falsely satisfy RENT-001; prefix and suffix lock-in
+durations and the 12-month threshold boundary are covered. Router tests create
+and remove an additional JSON playbook with a new document type, verify routing
+and full audit responses, and cover changed signals, normalized duplicates,
+multi-type ties, empty configuration, and cross-file duplicate IDs. All golden
+fixture expectations remain unchanged. The existing upstream Starlette warning
+remains. Changes are on feat/models-and-chunker per the user's branch correction;
+no commit or push was performed by this review-fix task.

@@ -197,6 +197,58 @@ def test_heading_keyword_alone_is_not_evidence():
     )
 
 
+@pytest.mark.parametrize("text", [
+    "1. Landlord may raise rent at its sole discretion.",
+    "1. Landlord may raise rent at its sole discretion",
+    "Section 2: Landlord may raise rent at its sole discretion.",
+    "Clause 3 Landlord may raise rent at its sole discretion.",
+    "1. Landlord may raise rent at its sole discretion.\nOther terms are unchanged.",
+])
+def test_substantive_numbered_lines_remain_matching_evidence(text):
+    response = audit_contract_text("synthetic.txt", text, "rental_agreement")
+    [finding] = response.findings
+    assert finding.rule_id == "RENT-004"
+    assert finding.citation_text == text
+
+
+@pytest.mark.parametrize("label", ["1. Rent Escalation", "Section 2:", "Clause 3"])
+def test_label_only_headings_are_excluded_without_changing_citation_text(label):
+    text = label + "\nNo substantive provision is stated."
+    assert not match_clauses_against_playbook(
+        chunk_contract_text(text), [keyword_rule(label)], text,
+    )
+
+
+@pytest.mark.parametrize(("description", "expected"), [
+    ("The lease lasts 24 months with a 6-month lock-in.", False),
+    ("The lease lasts 24 months with a 12-month lock-in.", False),
+    ("The lease lasts 24 months with an 18-month lock-in.", True),
+    ("The lease lasts 6 months with an 18-month lock-in.", True),
+    ("The lease lasts 24 months with a lock-in period of 6 months.", False),
+    ("The lease lasts 24 months with a lock-in period of 18 months.", True),
+    ("The lock-in period is 18 months; the lease lasts 24 months.", True),
+    ("The lease lasts 24 months. A lock-in applies for an unspecified duration.",
+     False),
+])
+def test_lock_in_threshold_uses_its_own_duration(description, expected):
+    # Adding the departure term makes the old, unbound duration pattern fail
+    # these controls; without it, the rule would not fire for either duration.
+    text = description + " All remaining rent is due on early exit."
+    rules = [rule for rule in load_playbook() if rule.rule_id == "RENT-001"]
+    findings = match_clauses_against_playbook(chunk_contract_text(text), rules, text)
+    assert bool(findings) is expected
+    if findings:
+        assert findings[0].citation_text == text
+
+
+def test_short_lock_in_without_departure_term_does_not_trigger():
+    response = audit_contract_text(
+        "synthetic.txt", "The lease lasts 24 months with a 6-month lock-in.",
+        "rental_agreement",
+    )
+    assert not response.findings
+
+
 def test_source_mismatch_rejects_a_fabricated_citation():
     clauses = chunk_contract_text("Rent applies.")
     with pytest.raises(ValueError, match="exact raw source"):

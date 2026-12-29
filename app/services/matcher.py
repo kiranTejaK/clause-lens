@@ -2,6 +2,7 @@
 
 import re
 from datetime import UTC, datetime
+from typing import Literal
 from uuid import NAMESPACE_URL, UUID, uuid5
 
 from pydantic import TypeAdapter
@@ -61,6 +62,25 @@ def _condition_matches(text: str, condition: RuleCondition) -> bool:
     )
 
 
+def _is_label_only_heading(heading: str) -> bool:
+    """Keep sentence-like provisions; omit short structural labels only."""
+    label = re.sub(
+        r"^(?:(?:section|clause)\s+\d+(?:\.\d+)*[.):]?|"
+        r"\d+(?:\.\d+)*[.)]?)[ \t]*",
+        "", heading.strip(), flags=re.IGNORECASE,
+    )
+    if not label:
+        return True
+    # Sentence punctuation, obligation words, and common operative verbs make
+    # a numbered line substantive even when the chunker called it a heading.
+    substantive = re.search(
+        r"[.!?;](?:\s|$)|\b(?:shall|must|may|will|can|cannot|is|are|has|have|"
+        r"agrees?|pays?|requires?|accepts?|assigns?|applies|lasts|increases?)\b",
+        label, flags=re.IGNORECASE,
+    )
+    return substantive is None and len(label.split()) <= 12
+
+
 def match_clauses_against_playbook(
     clauses: list[ClauseChunk], rules: list[PlaybookRuleSchema], raw_text: str,
 ) -> list[AuditFindingSchema]:
@@ -78,12 +98,13 @@ def match_clauses_against_playbook(
         if previous != clause:
             raise ValueError("conflicting chunks share a clause index")
 
-        # Heading words are labels, not evidence that a risky term was granted.
+        # Chunker headings can contain an entire numbered operative provision.
         body = clause.text
         if clause.heading is not None:
             if not body.startswith(clause.heading):
                 raise ValueError("clause heading must match the source prefix")
-            body = body[len(clause.heading):]
+            if _is_label_only_heading(clause.heading):
+                body = body[len(clause.heading):]
         normalized = normalize_for_search(body)
         for rule in sorted(rules, key=lambda item: item.rule_id):
             key = (clause.clause_index, rule.rule_id)
@@ -124,11 +145,19 @@ def audit_contract_text(
 ) -> DocumentAuditResponse:
     if not isinstance(raw_text, str) or not raw_text.strip():
         raise ValueError("audit requires non-empty readable text")
+    playbook = load_playbook()
     document_type = (
-        classify_document_type(raw_text) if document_type_override is None
+        classify_document_type(raw_text, playbook) if document_type_override is None
         else TypeAdapter(DocumentType).validate_python(document_type_override)
     )
-    rules = get_rules_for_type(document_type, load_playbook())
+    if document_type_override is not None:
+        # Validate registration here rather than making schema validation read
+        # files or limiting future types to a hardcoded Literal alias.
+        registered_types = tuple(sorted({rule.document_type for rule in playbook}))
+        document_type = TypeAdapter(Literal[registered_types]).validate_python(
+            document_type,
+        )
+    rules = get_rules_for_type(document_type, playbook)
     if not rules:
         raise ValueError("no playbook rules available for the selected document type")
     clauses = chunk_contract_text(raw_text)

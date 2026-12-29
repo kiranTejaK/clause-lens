@@ -24,11 +24,19 @@
         ],
         "greater_than": [
           {
-            "left_pattern": "\\b(?P<value>\\d+)\\s+months?\\b",
+            "left_pattern": "\\b(?:lock in(?: period)?(?: of| is| lasts| for)?\\s+|(?=\\d+\\s+months?\\s+lock in\\b))(?P<value>\\d+)\\s+months?\\b",
             "threshold": 12
           }
         ]
       }
+    ],
+    "routing_signals": [
+      "landlord",
+      "tenant",
+      "security deposit",
+      "rent",
+      "lease",
+      "lock-in"
     ]
   },
   {
@@ -195,6 +203,15 @@
           }
         ]
       }
+    ],
+    "routing_signals": [
+      "employer",
+      "employee",
+      "compensation",
+      "salary",
+      "non-compete",
+      "offer letter",
+      "employment"
     ]
   },
   {
