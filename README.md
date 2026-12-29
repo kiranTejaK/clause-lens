@@ -8,8 +8,11 @@ Important terms can be hard to spot in dense agreements. ClauseLens aims to
 extract relevant clauses and apply transparent, deterministic checks to help
 people understand potential concerns. It is intended as an informational aid.
 
-This Day 1 scaffold contains a health endpoint and development tooling.
-Document extraction, rule checks, persistence, and LLM integration are planned.
+The Day 3 foundations include a health endpoint, environment configuration,
+SQLAlchemy models, strict data schemas, and a deterministic plain-text clause
+chunker. Tier 1 covers rental agreements and job offers; a general-agreement
+playbook defines Tier 2 fallback coverage. Audit processing, rule evaluation,
+PDF extraction, database migrations, and LLM integration remain planned.
 
 ## Planned lifecycle
 
@@ -40,10 +43,22 @@ uv run ruff check .
 uv run pytest
 ```
 
-The `.env.example` file reserves settings for PostgreSQL with pgvector and Redis.
-The scaffold does not load `.env`, open database connections, or require these
-services to run. Environment loading, SQLAlchemy models, migrations, and service
-provisioning will be added in later stages.
+`app.core.config.Settings` loads `DATABASE_URL`, `REDIS_URL`, `APP_ENV`, and
+`LOG_LEVEL` from `.env`; process environment variables take precedence. Defaults
+use passwordless local service URLs, local mode, and INFO logging. Connection
+URLs are redacted in settings representations. `LOG_LEVEL` is reserved config;
+it is not yet wired into the Day 1 health app's logging setup.
+
+Importing the database module constructs an engine and session factory without
+connecting or creating tables. No service provisioning or migrations run
+automatically. Tests use in-memory SQLite and require no running PostgreSQL or
+Redis. SQLite substitutes JSON for the nullable vector placeholder; production
+PostgreSQL uses pgvector, whose extension must be provisioned separately later.
+
+`chunk_contract_text` uses zero-based Unicode character offsets with exclusive
+ends. Each chunk's text includes its heading and separator whitespace exactly as
+found in the input. Empty input returns no chunks; unheaded text falls back to
+paragraph splitting. It does not normalize whitespace or parse PDF layout.
 
 See [AGENTS.md](AGENTS.md) for engineering conventions and
 [the evidence log](docs/codex_evidence_log.md) for Codex lifecycle decisions.
