@@ -8,11 +8,12 @@ Important terms can be hard to spot in dense agreements. ClauseLens aims to
 extract relevant clauses and apply transparent, deterministic checks to help
 people understand potential concerns. It is intended as an informational aid.
 
-The Day 3 foundations include a health endpoint, environment configuration,
-SQLAlchemy models, strict data schemas, and a deterministic plain-text clause
-chunker. Tier 1 covers rental agreements and job offers; a general-agreement
-playbook defines Tier 2 fallback coverage. Audit processing, rule evaluation,
-PDF extraction, database migrations, and LLM integration remain planned.
+The Day 4 offline engine adds playbook loading, two-tier document routing,
+keyword/pattern matching with exact clause citations, and risk scoring to the
+existing config, ORM models, schemas, and chunker. Tier 1 covers rental agreements
+and job offers; a general-agreement playbook provides Tier 2 fallback. Audit API
+endpoints, PDF extraction, live persistence, retrieval, and LLM integration remain
+planned. Current matching is a limited heuristic, not a legal assessment.
 
 ## Planned lifecycle
 
@@ -59,6 +60,13 @@ PostgreSQL uses pgvector, whose extension must be provisioned separately later.
 ends. Each chunk's text includes its heading and separator whitespace exactly as
 found in the input. Empty input returns no chunks; unheaded text falls back to
 paragraph splitting. It does not normalize whitespace or parse PDF layout.
+
+For offline use, import `audit_contract_text` from `app.services.matcher` and pass
+a filename and raw text; an optional `document_type_override` selects one of the
+three supported types. The result includes clauses, exact citations, findings,
+and a score capped at 100 (high 25, medium 12, low 5 per unique finding).
+An empty document or invalid override raises an error. The 15-rule playbook's
+declarative match conditions are explained in [the architecture](docs/architecture.md).
 
 See [AGENTS.md](AGENTS.md) for engineering conventions and
 [the evidence log](docs/codex_evidence_log.md) for Codex lifecycle decisions.

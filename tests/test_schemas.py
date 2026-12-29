@@ -25,7 +25,7 @@ def test_all_fifteen_playbook_rules_validate_without_changes():
     assert Counter(rule.document_type for rule in rules) == {
         "rental_agreement": 5, "job_offer": 5, "general_agreement": 5,
     }
-    assert [rule.model_dump() for rule in rules] == RULES
+    assert [rule.model_dump(exclude_unset=True) for rule in rules] == RULES
 
 
 @pytest.mark.parametrize(("field", "value"), [

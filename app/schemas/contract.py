@@ -1,5 +1,6 @@
 """Strict validation at contract data boundaries; source strings stay unchanged."""
 
+import re
 from typing import Annotated, Literal, Self
 from uuid import UUID
 
@@ -39,6 +40,48 @@ class ClauseChunk(ContractSchema):
         return self
 
 
+class NumericComparison(ContractSchema):
+    """Compare a named numeric capture to a threshold or another capture."""
+
+    left_pattern: NonBlankString
+    right_pattern: NonBlankString | None = None
+    threshold: int | None = Field(default=None, ge=0)
+    multiplier: int = Field(default=1, gt=0)
+
+    @model_validator(mode="after")
+    def validate_comparison(self) -> Self:
+        if (self.right_pattern is None) == (self.threshold is None):
+            raise ValueError("provide exactly one right pattern or threshold")
+        for pattern in (self.left_pattern, self.right_pattern):
+            if pattern is not None:
+                try:
+                    compiled = re.compile(pattern)
+                except re.error as error:
+                    raise ValueError("invalid numeric comparison pattern") from error
+                if "value" not in compiled.groupindex:
+                    raise ValueError("numeric patterns require a named value capture")
+        return self
+
+
+class RuleCondition(ContractSchema):
+    """AND within a condition; alternatives in a playbook rule are ORed."""
+
+    all_patterns: list[NonBlankString] = Field(default_factory=list)
+    none_patterns: list[NonBlankString] = Field(default_factory=list)
+    greater_than: list[NumericComparison] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def validate_patterns(self) -> Self:
+        if not self.all_patterns and not self.greater_than:
+            raise ValueError("conditions need a positive pattern or numeric comparison")
+        try:
+            for pattern in [*self.all_patterns, *self.none_patterns]:
+                re.compile(pattern)
+        except re.error as error:
+            raise ValueError("invalid rule condition pattern") from error
+        return self
+
+
 class PlaybookRuleSchema(ContractSchema):
     rule_id: NonBlankString
     document_type: DocumentType
@@ -48,6 +91,7 @@ class PlaybookRuleSchema(ContractSchema):
     keywords: list[NonBlankString] = Field(min_length=1)
     check_guidance: NonBlankString
     negotiation_tip: NonBlankString
+    match_conditions: list[RuleCondition] | None = Field(default=None, min_length=1)
 
 
 class AuditFindingSchema(ContractSchema):

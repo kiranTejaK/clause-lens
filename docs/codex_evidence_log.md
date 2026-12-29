@@ -8,6 +8,7 @@ pending links after the corresponding commit or pull request exists.
 | 2026-12-26 | Day 1 — Understand & Plan | Create initial scaffold, repository conventions, health endpoint, and validation tooling | Repository scaffolding, documentation, code generation, terminal validation | GPT-6; reasoning effort not exposed by runtime | Use the current session model for a small, bounded scaffold; keep business logic for later stages | Pending first commit/PR |
 | 2026-12-27 | Day 2 — Understand & Plan | Define two-tier support, architecture, 15-rule v1 playbook, and three synthetic golden contracts with exact expected findings | Architecture planning, structured fixture authoring, source-grounded design review, terminal validation | Actual session: GPT-6; reasoning effort not exposed. Requested alternatives: GPT-6.1 Sol (medium) or GPT-6.3 Astra (medium), neither verified as active | Keep routing and playbooks data-driven, separate deterministic decisions from extraction, and define traceable golden expectations before implementation; record available runtime metadata rather than claim an unverified model selection | Pending commit/PR |
 | 2026-12-28 | Day 3 — Build | Implement environment config, lazy-connect database foundations, four ORM models, strict Pydantic schemas, exact-offset clause chunking, and offline unit tests | Code generation, architecture reconciliation, dependency management, edge-case testing, terminal validation | GPT-6; reasoning effort not exposed by runtime | Keep source citations deterministic and data validation strict; test persistence constraints in memory and block connections during fresh-import verification without requiring live PostgreSQL or Redis | Pending commit/PR |
+| 2026-12-29 | Day 4 — Build & Test | Implement validated playbook loading, two-tier routing, data-driven pattern/keyword matching with exact citations, capped scoring, and golden evaluation | Deterministic service implementation, declarative rule design, regression testing, terminal validation | GPT-6; reasoning effort not exposed by runtime | Keep matching offline and independent of persistence/LLMs; use JSON predicates instead of per-type evaluator branches; test exact positive and negative expectations without modifying synthetic contracts or golden labels | Pending commit/PR |
 
 Day 1 validation: `uv run ruff check .` passed; `uv run pytest` passed (1 test)
 on Python 3.14.2. The test run emitted one upstream Starlette deprecation warning
@@ -31,3 +32,20 @@ database import/session check with pool and socket connection attempts blocked.
 No live PostgreSQL or Redis was required. The existing upstream Starlette
 TestClient deprecation warning remains. PostgreSQL vector operations and actual
 database connectivity are intentionally outside these offline checks.
+
+Day 4 validation: `uv run ruff check .` passed; `uv run pytest` with
+`UV_OFFLINE=1` passed all 114 tests on Python 3.14.2. The existing upstream
+Starlette TestClient warning remains. All three golden contracts route correctly
+and produce exactly their three expected rule/heading pairs, with exact source
+citations. Scores: rental 62, job offer 75, general 62. All nine expected evidence
+quotes are preserved. Synthetic contracts and golden expected findings were not
+changed. Independent positive/negative examples exercise all 15 rules, alongside
+boundary, override, deduplication, malformed-playbook, and score-cap tests.
+
+Tuning: added inflected renewal/competitor keyword forms, bounded phrase matching,
+notice-duration comparisons, and explicit safety/negation exclusions. An initial
+general-contract false positive matched `penalty-free exit` as a fee penalty;
+the JSON conditions now require actual charges/penalties or fee escalation,
+and a regression control covers that phrase. No extra findings remain on the
+three golden fixtures. General accuracy beyond these examples is not established;
+cross-clause facts, complex exceptions, and omitted terms remain limitations.

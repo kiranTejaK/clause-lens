@@ -1,0 +1,296 @@
+import json
+from collections import Counter
+from pathlib import Path
+from uuid import uuid4
+
+import pytest
+from pydantic import ValidationError
+
+from app.schemas.contract import PlaybookRuleSchema
+from app.services.chunker import chunk_contract_text
+from app.services.matcher import (
+    audit_contract_text,
+    calculate_risk_score,
+    match_clauses_against_playbook,
+)
+from app.services.playbook import get_rules_for_type, load_playbook
+from app.services.router import classify_document_type
+
+FIXTURES = Path(__file__).resolve().parents[1] / "fixtures/synthetic_contracts"
+EXPECTED = json.loads((FIXTURES / "expected_findings.json").read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("filename", sorted(EXPECTED))
+def test_fixture_routing(filename):
+    text = (FIXTURES / filename).read_text(encoding="utf-8")
+    assert classify_document_type(text) == EXPECTED[filename]["document_type"]
+
+
+@pytest.mark.parametrize("text", [
+    "", "An agreement between two parties.", "Rent rent RENT rent.",
+    "Landlord and tenant discuss employer and employee obligations.",
+    "Tenant, landlord and lease; employer and employee.",
+    "Parental compensation is mentioned incidentally.",
+])
+def test_weak_or_ambiguous_signals_use_fallback(text):
+    assert classify_document_type(text) == "general_agreement"
+
+
+@pytest.mark.parametrize(("text", "expected"), [
+    ("LANDLORD and TENANT agree on rent.", "rental_agreement"),
+    ("An employer offers an employee a salary.", "job_offer"),
+])
+def test_unambiguous_signals_are_case_insensitive(text, expected):
+    assert classify_document_type(text) == expected
+
+
+@pytest.mark.parametrize("filename", sorted(EXPECTED))
+def test_golden_exact_findings_headings_citations_and_scores(filename):
+    text = (FIXTURES / filename).read_text(encoding="utf-8")
+    response = audit_contract_text(filename, text)
+    expected = EXPECTED[filename]
+    assert response.document_type == expected["document_type"]
+    assert len(response.findings) == len(expected["expected_findings"]) == 3
+    assert {f.rule_id for f in response.findings} == {
+        f["rule_id"] for f in expected["expected_findings"]
+    }
+    for target in expected["expected_findings"]:
+        [finding] = [f for f in response.findings if f.rule_id == target["rule_id"]]
+        [chunk] = [c for c in response.clauses if c.heading == target["clause_heading"]]
+        assert finding.citation_text == text[chunk.start_offset:chunk.end_offset]
+        assert target["source_quote"] in finding.citation_text
+        assert finding.document_id == response.id
+    assert response.overall_risk_score == {
+        "rental_agreement": 62, "job_offer": 75, "general_agreement": 62,
+    }[response.document_type]
+    repeat = audit_contract_text(filename, text)
+    assert repeat.id == response.id
+    assert repeat.findings == response.findings
+    assert repeat.overall_risk_score == response.overall_risk_score
+
+
+# Independent microcontracts exercise every rule, including the six rules not
+# planted in the golden fixtures. These are illustrative text heuristics.
+RULE_EXAMPLES = [
+    ("RENT-001", "An 18-month lock-in applies. All remaining rent is due on exit.",
+     "A 6-month lock-in applies. All remaining rent is due on exit."),
+    ("RENT-002", "Tenant must give 90 days' notice; landlord gives 15 days' notice.",
+     "Tenant must give 30 days' notice; landlord gives 30 days' notice."),
+    ("RENT-003", "A non-refundable deposit deduction applies regardless of condition.",
+     "The deposit is refundable; no non-refundable deduction applies."),
+    ("RENT-004", "Landlord may raise rent at its sole discretion.",
+     "Landlord may not raise rent without tenant consent."),
+    ("RENT-005", "Landlord may enter at any time without notice.",
+     "Entry without notice is limited to an immediate emergency."),
+    ("JOB-001",
+     "After employment ends, employee must not work for competitors worldwide.",
+     "Employee may work for competitors after employment ends."),
+    ("JOB-002",
+     "Employee assigns all inventions including unrelated personal projects.",
+     "Assignment includes all job duties; unrelated personal projects are excluded."),
+    ("JOB-003", "The departure penalty does not decline with completed service.",
+     "Training repayment covers documented costs and declines monthly."),
+    ("JOB-004", "Employer may change your role at its sole discretion.",
+     "Employer may change your role only with mutual written agreement."),
+    ("JOB-005", "Employee must give 90 days' notice; employer gives 10 days' notice.",
+     "Employee must give 30 days' notice; employer gives 30 days' notice."),
+    ("GEN-001", "Client may amend terms at its sole discretion without consent.",
+     "Neither party may amend terms without consent."),
+    ("GEN-002", "Provider accepts unlimited liability for ordinary contractual claims.",
+     "There is no unlimited liability. Each party has a mutual cap."),
+    ("GEN-003", "The agreement automatically renews without an advance reminder.",
+     "The agreement will not automatically renew without an advance reminder."),
+    ("GEN-004", "Binding arbitration requires one-sided arbitrator selection.",
+     "There is no mandatory arbitration, one-sided arbitrator selection, or venue."),
+    ("GEN-005", "Additional fees follow a schedule supplied later.",
+     "There are no hidden schedules or additional fees; "
+     "either party has a penalty-free exit."),
+]
+
+
+@pytest.mark.parametrize(("rule_id", "positive", "negative"), RULE_EXAMPLES)
+def test_each_rule_distinguishes_explicit_risk_from_control(
+    rule_id, positive, negative,
+):
+    [rule] = [rule for rule in load_playbook() if rule.rule_id == rule_id]
+    findings = match_clauses_against_playbook(
+        chunk_contract_text(positive), [rule], positive,
+    )
+    assert len(findings) == 1
+    assert findings[0].rule_id == rule_id
+    assert findings[0].citation_text == positive
+    assert not match_clauses_against_playbook(
+        chunk_contract_text(negative), [rule], negative,
+    )
+
+
+@pytest.mark.parametrize(("text", "rule_id"), [
+    ("Tenant must give 90 days' notice; landlord gives 45 days' notice.", "RENT-002"),
+    ("Employee must give 30 days' notice; employer gives 15 days' notice.", "JOB-005"),
+    ("A 12-month lock-in applies. All remaining rent is due.", "RENT-001"),
+    ("An 18-month lock-in applies with a reasonable early exit option.", "RENT-001"),
+    ("Non-compete restrictions are not specified.", "JOB-001"),
+    ("The liability clause does not specify a cap.", "GEN-002"),
+])
+def test_threshold_boundaries_and_unknown_facts_do_not_confirm_findings(text, rule_id):
+    rules = [rule for rule in load_playbook() if rule.rule_id == rule_id]
+    assert not match_clauses_against_playbook(chunk_contract_text(text), rules, text)
+
+
+def keyword_rule(keyword="rent"):
+    return PlaybookRuleSchema(
+        rule_id="CUSTOM-001", document_type="general_agreement", category="example",
+        title="Synthetic keyword signal", severity="low", keywords=[keyword],
+        check_guidance="Synthetic test guidance.", negotiation_tip="Discuss the term.",
+    )
+
+
+def test_keywords_are_literal_bounded_and_phrase_aware():
+    rule = keyword_rule()
+    for text in ("Parental consent is needed.", "Currently reviewed."):
+        assert not match_clauses_against_playbook(
+            chunk_contract_text(text), [rule], text,
+        )
+    text = "RENT is discussed; rent is repeated."
+    findings = match_clauses_against_playbook(
+        chunk_contract_text(text), [rule, rule], text,
+    )
+    assert len(findings) == 1
+    phrase = keyword_rule("non-compete")
+    text = "The non‑compete clause is discussed."
+    assert match_clauses_against_playbook(chunk_contract_text(text), [phrase], text)
+    literal = keyword_rule("C++")
+    text = "A C++ licence is discussed."
+    assert match_clauses_against_playbook(chunk_contract_text(text), [literal], text)
+
+
+def test_phrase_crossing_crlf_keeps_original_citation():
+    text = "1. Fees\r\nAdditional\r\nfees apply."
+    findings = match_clauses_against_playbook(
+        chunk_contract_text(text), [keyword_rule("additional fees")], text,
+    )
+    assert len(findings) == 1
+    assert findings[0].citation_text == text
+
+
+def test_duplicate_clauses_and_keywords_yield_one_finding_per_rule_and_clause():
+    text = "Rent applies."
+    clauses = chunk_contract_text(text)
+    findings = match_clauses_against_playbook(clauses * 2, [keyword_rule()] * 2, text)
+    assert len(findings) == 1
+
+
+def test_same_rule_can_match_two_distinct_clauses():
+    text = "1. Payment\nRent applies.\n2. Other costs\nRent applies again."
+    findings = match_clauses_against_playbook(
+        chunk_contract_text(text), [keyword_rule()], text,
+    )
+    assert len(findings) == 2
+    assert len({finding.clause_id for finding in findings}) == 2
+    assert len({finding.id for finding in findings}) == 2
+
+
+def test_heading_keyword_alone_is_not_evidence():
+    text = "1. Rent\nNo payment term is specified."
+    assert not match_clauses_against_playbook(
+        chunk_contract_text(text), [keyword_rule()], text,
+    )
+
+
+def test_source_mismatch_rejects_a_fabricated_citation():
+    clauses = chunk_contract_text("Rent applies.")
+    with pytest.raises(ValueError, match="exact raw source"):
+        match_clauses_against_playbook(clauses, [keyword_rule()], "Xent applies.")
+
+
+def test_source_offsets_out_of_bounds_are_rejected():
+    clauses = chunk_contract_text("Rent applies.")
+    with pytest.raises(ValueError, match="exact raw source"):
+        match_clauses_against_playbook(clauses, [keyword_rule()], "Rent")
+
+
+def test_risk_score_is_zero_weighted_deduplicated_and_capped():
+    assert calculate_risk_score([]) == 0
+    text = "Rent applies."
+    [finding] = match_clauses_against_playbook(
+        chunk_contract_text(text), [keyword_rule()], text,
+    )
+    assert calculate_risk_score([finding]) == 5
+    assert calculate_risk_score([finding] * 30) == 5
+    medium = finding.model_copy(update={"rule_id": "MED", "severity": "medium"})
+    high = finding.model_copy(update={"rule_id": "HIGH", "severity": "high"})
+    assert calculate_risk_score([finding, medium, high]) == 42
+    assert calculate_risk_score([
+        high.model_copy(update={"clause_id": uuid4()}) for _ in range(10)
+    ]) == 100
+
+
+def test_override_selects_only_one_playbook():
+    text = (FIXTURES / "rental_agreement_sample.txt").read_text(encoding="utf-8")
+    response = audit_contract_text("synthetic.txt", text, "general_agreement")
+    assert response.document_type == "general_agreement"
+    assert all(finding.rule_id.startswith("GEN-") for finding in response.findings)
+
+
+@pytest.mark.parametrize("override", ["nda", "", "RENTAL_AGREEMENT"])
+def test_invalid_override_is_rejected(override):
+    with pytest.raises(ValidationError):
+        audit_contract_text("synthetic.txt", "Some agreement.", override)
+
+
+@pytest.mark.parametrize("text", ["", " \n\t"])
+def test_unreadable_empty_input_is_rejected(text):
+    with pytest.raises(ValueError, match="non-empty readable text"):
+        audit_contract_text("synthetic.txt", text)
+
+
+def test_playbook_loader_is_independent_of_working_directory(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    rules = load_playbook()
+    assert len(rules) == 15
+    assert Counter(rule.document_type for rule in rules) == {
+        "rental_agreement": 5, "job_offer": 5, "general_agreement": 5,
+    }
+    assert len(get_rules_for_type("job_offer", rules)) == 5
+    assert get_rules_for_type("missing", rules) == []
+
+
+@pytest.mark.parametrize("content", ["not JSON", "[]", '[{"rule_id": "missing"}]'])
+def test_invalid_playbooks_are_rejected(tmp_path, content):
+    source = tmp_path / "rules.json"
+    source.write_text(content, encoding="utf-8")
+    with pytest.raises(ValueError):
+        load_playbook(source)
+
+
+def test_duplicate_playbook_rule_ids_are_rejected(tmp_path):
+    rule = keyword_rule().model_dump()
+    source = tmp_path / "rules.json"
+    source.write_text(json.dumps([rule, rule]), encoding="utf-8")
+    with pytest.raises(ValueError, match="unique"):
+        load_playbook(source)
+
+
+@pytest.mark.parametrize("conditions", [
+    [], [{}], [{"all_patterns": ["("]}],
+    [{"greater_than": [{"left_pattern": "number", "threshold": 12}]}],
+    [{"greater_than": [{"left_pattern": "(?P<value>\\d+)"}]}],
+])
+def test_invalid_declarative_conditions_are_rejected(conditions):
+    values = keyword_rule().model_dump()
+    with pytest.raises(ValidationError):
+        PlaybookRuleSchema.model_validate({**values, "match_conditions": conditions})
+
+
+def test_new_rule_conditions_are_data_driven_without_a_rule_id_dispatch_table():
+    values = keyword_rule("service credits").model_dump()
+    rule = PlaybookRuleSchema.model_validate({
+        **values, "match_conditions": [{
+            "all_patterns": [r"\bservice credits\b", r"\bwithheld\b"],
+            "none_patterns": [r"\bnot withheld\b"],
+        }],
+    })
+    text = "Service credits are withheld."
+    assert match_clauses_against_playbook(chunk_contract_text(text), [rule], text)
+    text = "Service credits are not withheld."
+    assert not match_clauses_against_playbook(chunk_contract_text(text), [rule], text)
