@@ -189,6 +189,102 @@ def test_notice_giver_binding_supports_explicit_by_party_wording(
     assert match_clauses_against_playbook(chunk_contract_text(text), rules, text)
 
 
+@pytest.mark.parametrize(("rule_id", "giver", "other", "reason"), [
+    ("RENT-002", "Landlord", "Tenant", "an uncured breach"),
+    ("RENT-002", "Landlord", "Tenant", "a material breach"),
+    ("RENT-002", "Landlord", "Tenant", "breach"),
+    ("RENT-002", "Landlord", "Tenant", "default"),
+    ("RENT-002", "Landlord", "Tenant", "non-payment"),
+    ("RENT-002", "Landlord", "Tenant", "cause"),
+    ("JOB-005", "Employer", "Employee", "serious misconduct"),
+    ("JOB-005", "Employer", "Employee", "gross misconduct"),
+    ("JOB-005", "Employer", "Employee", "a material breach"),
+    ("JOB-005", "Employer", "Employee", "cause"),
+])
+@pytest.mark.parametrize("termination", ["immediately", "without notice"])
+def test_breach_only_termination_is_not_ordinary_notice_asymmetry(
+    rule_id, giver, other, reason, termination,
+):
+    text = (
+        f"{other} must give 30 days' notice for ordinary termination. "
+        f"{giver} may terminate {termination} only for {reason}."
+    )
+    rules = [rule for rule in load_playbook() if rule.rule_id == rule_id]
+    assert not match_clauses_against_playbook(chunk_contract_text(text), rules, text)
+
+
+@pytest.mark.parametrize(("rule_id", "giver", "other", "reason"), [
+    ("RENT-002", "Landlord", "Tenant", "uncured breach"),
+    ("JOB-005", "Employer", "Employee", "serious misconduct"),
+])
+def test_cause_restriction_before_actor_is_not_ordinary_notice_asymmetry(
+    rule_id, giver, other, reason,
+):
+    text = (
+        f"{other} must give 30 days' notice for ordinary termination. "
+        f"Only for {reason}, {giver} may terminate immediately."
+    )
+    rules = [rule for rule in load_playbook() if rule.rule_id == rule_id]
+    assert not match_clauses_against_playbook(chunk_contract_text(text), rules, text)
+
+
+@pytest.mark.parametrize(("rule_id", "giver", "other", "reason"), [
+    ("RENT-002", "Landlord", "Tenant", "an uncured breach"),
+    ("JOB-005", "Employer", "Employee", "serious misconduct"),
+])
+@pytest.mark.parametrize("ordinary", [
+    "may terminate immediately",
+    "may terminate without notice for convenience",
+    "may terminate immediately for cause or for convenience",
+])
+def test_cause_provision_does_not_mask_separate_ordinary_immediate_termination(
+    rule_id, giver, other, reason, ordinary,
+):
+    text = (
+        f"{other} must give 30 days' notice for ordinary termination. "
+        f"{giver} may terminate immediately only for {reason}; "
+        f"{giver} {ordinary}."
+    )
+    rules = [rule for rule in load_playbook() if rule.rule_id == rule_id]
+    findings = match_clauses_against_playbook(chunk_contract_text(text), rules, text)
+    assert len(findings) == 1
+    assert findings[0].citation_text == text
+
+
+@pytest.mark.parametrize(("tenure", "restriction", "expected"), [
+    (24, 6, False), (6, 18, True), (24, 12, False), (24, 15, True),
+])
+def test_non_compete_threshold_uses_restriction_duration_not_tenure(
+    tenure, restriction, expected,
+):
+    text = (
+        f"Employee has worked here for {tenure} months. After employment ends, "
+        f"employee must not work for competitors for {restriction} months in this city."
+    )
+    rules = [rule for rule in load_playbook() if rule.rule_id == "JOB-001"]
+    findings = match_clauses_against_playbook(chunk_contract_text(text), rules, text)
+    assert bool(findings) is expected
+    if findings:
+        assert findings[0].citation_text == text
+
+
+@pytest.mark.parametrize(("wording", "expected"), [
+    ("The non-compete applies for 6 months.", False),
+    ("The non-compete applies for 18 months.", True),
+    ("The employer will restrict competitor work for 15 months.", True),
+])
+def test_non_compete_duration_can_follow_explicit_restriction_wording(
+    wording, expected,
+):
+    text = (
+        "Employee has worked here for 24 months. After employment ends, "
+        "employee must not work for competitors in this city. " + wording
+    )
+    rules = [rule for rule in load_playbook() if rule.rule_id == "JOB-001"]
+    findings = match_clauses_against_playbook(chunk_contract_text(text), rules, text)
+    assert bool(findings) is expected
+
+
 def keyword_rule(keyword="rent"):
     return PlaybookRuleSchema(
         rule_id="CUSTOM-001", document_type="general_agreement", category="example",

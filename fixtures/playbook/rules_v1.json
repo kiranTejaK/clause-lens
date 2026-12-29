@@ -69,7 +69,7 @@
       },
       {
         "all_patterns": [
-          "\\blandlord\\b[^.;]{0,90}\\b(?:immediately|without notice)\\b"
+          "(?:^|[.;])\\s*(?:(?=[^.;]*\\b(?:for convenience|without (?:any )?cause|without (?:any )?breach|for any reason)\\b)|(?![^.;]*\\b(?:(?:only|solely|exclusively)\\s+(?:(?:for|upon|on)\\s+)?|(?:for|upon|following|in (?:the )?event of|in case of)\\s+)(?:(?:an?|the)\\s+)?(?:(?:uncured |material )?breach|default|non payment|cause)\\b))[^.;]*?\\blandlord\\b[^.;]{0,90}\\b(?:immediately|without notice)\\b"
         ],
         "greater_than": [
           {
@@ -198,7 +198,7 @@
         ],
         "greater_than": [
           {
-            "left_pattern": "\\b(?P<value>\\d+)\\s+months?\\b",
+            "left_pattern": "\\b(?:non compete|(?:must not|may not|shall not|cannot)\\s+(?:work|compete)|prohibited from (?:working|competing)|restrict(?:s|ed|ion)?)\\b(?:(?!\\b(?:months?|worked|tenure)\\b)[^.;]){0,120}?\\bfor\\s+(?P<value>\\d+)\\s+months?\\b",
             "threshold": 12
           }
         ]
@@ -328,7 +328,7 @@
       },
       {
         "all_patterns": [
-          "\\bemployer\\b[^.;]{0,90}\\b(?:immediately|without notice)\\b"
+          "(?:^|[.;])\\s*(?:(?=[^.;]*\\b(?:for convenience|without (?:any )?cause|without (?:any )?breach|for any reason)\\b)|(?![^.;]*\\b(?:(?:only|solely|exclusively)\\s+(?:(?:for|upon|on)\\s+)?|(?:for|upon|following|in (?:the )?event of|in case of)\\s+)(?:(?:an?|the)\\s+)?(?:(?:serious|gross) misconduct|material breach|cause)\\b))[^.;]*?\\bemployer\\b[^.;]{0,90}\\b(?:immediately|without notice)\\b"
         ],
         "greater_than": [
           {

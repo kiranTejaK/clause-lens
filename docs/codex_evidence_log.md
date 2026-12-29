@@ -82,3 +82,28 @@ by-party wording. Before the fix, eight new positive cases failed; after the fix
 154 tests on Python 3.14.2. Golden results remain unchanged, and the existing
 Starlette TestClient deprecation warning remains. No service calls or matcher
 code changes were needed.
+
+Third @codex review fix pass: scoped the immediate/without-notice condition in
+RENT-002 and JOB-005 to individual period/semicolon-delimited statements.
+Restriction guards recognize `only/solely/exclusively` and causal wording such
+as `for/upon/following/in the event of` followed by breach/default/non-payment
+(rental), serious/gross misconduct or material breach (employment), or cause.
+An explicit ordinary right (`for convenience`, `without cause`, `without
+breach`, or `for any reason`) remains reportable; a separate cause-only statement
+does not suppress an ordinary right elsewhere in the clause.
+
+JOB-001's duration capture now begins at `non-compete`, a prohibited-work phrase,
+or `restrict/restricts/restricted/restriction`, and requires `for N months` within
+the same statement. The bounded intervening text cannot pass another month
+count or prior-tenure wording. The numeric `value` capture and greater-than-12
+threshold remain unchanged, as does the separate worldwide/any-role condition.
+
+Added 35 regressions: the four requested examples plus cause variants, both
+immediate/without-notice forms, restrictions before the actor, mixed cause and
+ordinary rights, unrelated tenure counts, the 12-month boundary, and alternative
+restriction wording. Before the fix, 26 cases failed. After the fix, all 189
+tests pass offline on Python 3.14.2 and Ruff passes. Golden expectations remain
+unchanged; the existing Starlette TestClient warning remains. Model: GPT-6;
+reasoning effort not exposed by runtime. Rationale: correct lexical attribution
+without adding contract-specific matcher code or external services. Commit/PR:
+pending. Changes remain on feat/models-and-chunker.
