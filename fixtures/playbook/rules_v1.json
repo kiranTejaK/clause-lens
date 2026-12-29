@@ -61,8 +61,8 @@
         ],
         "greater_than": [
           {
-            "left_pattern": "\\btenant\\b[^.;]{0,90}?\\b(?P<value>\\d+)\\s+days?\\b",
-            "right_pattern": "\\blandlord\\b[^.;]{0,90}?\\b(?P<value>\\d+)\\s+days?\\b",
+            "left_pattern": "(?:\\b(?:the\\s+)?(?:tenant)(?:\\s+[a-z])?\\s+(?:(?:(?:must|shall|will|may|agrees to)\\s+)?(?:give|provide)|gives|provides)\\s+(?:(?:to\\s+)?(?:the\\s+)?(?:landlord)(?:\\s+[a-z])?\\s+)?(?:at least\\s+)?|\\b(?:the\\s+)?(?:tenant)(?:\\s+[a-z])?\\s+(?:may|can|will|must|shall)\\s+(?:end|terminate)(?:\\s+(?:it|the tenancy|the employment|employment|the agreement))?\\s+(?:on|with)\\s+|\\bby\\s+(?:the\\s+)?(?:tenant)(?:\\s+[a-z])?\\s+(?:to\\s+(?:the\\s+)?(?:landlord)(?:\\s+[a-z])?\\s+)?(?:(?:of|on|with|requires?|is|must be|shall be|will be)\\s+)?)(?P<value>\\d+)\\s+days?\\b",
+            "right_pattern": "(?:\\b(?:the\\s+)?(?:landlord)(?:\\s+[a-z])?\\s+(?:(?:(?:must|shall|will|may|agrees to)\\s+)?(?:give|provide)|gives|provides)\\s+(?:(?:to\\s+)?(?:the\\s+)?(?:tenant)(?:\\s+[a-z])?\\s+)?(?:at least\\s+)?|\\b(?:the\\s+)?(?:landlord)(?:\\s+[a-z])?\\s+(?:may|can|will|must|shall)\\s+(?:end|terminate)(?:\\s+(?:it|the tenancy|the employment|employment|the agreement))?\\s+(?:on|with)\\s+|\\bby\\s+(?:the\\s+)?(?:landlord)(?:\\s+[a-z])?\\s+(?:to\\s+(?:the\\s+)?(?:tenant)(?:\\s+[a-z])?\\s+)?(?:(?:of|on|with|requires?|is|must be|shall be|will be)\\s+)?)(?P<value>\\d+)\\s+days?\\b",
             "multiplier": 2
           }
         ]
@@ -73,7 +73,7 @@
         ],
         "greater_than": [
           {
-            "left_pattern": "\\btenant\\b[^.;]{0,90}?\\b(?P<value>\\d+)\\s+days?\\b",
+            "left_pattern": "(?:\\b(?:the\\s+)?(?:tenant)(?:\\s+[a-z])?\\s+(?:(?:(?:must|shall|will|may|agrees to)\\s+)?(?:give|provide)|gives|provides)\\s+(?:(?:to\\s+)?(?:the\\s+)?(?:landlord)(?:\\s+[a-z])?\\s+)?(?:at least\\s+)?|\\b(?:the\\s+)?(?:tenant)(?:\\s+[a-z])?\\s+(?:may|can|will|must|shall)\\s+(?:end|terminate)(?:\\s+(?:it|the tenancy|the employment|employment|the agreement))?\\s+(?:on|with)\\s+|\\bby\\s+(?:the\\s+)?(?:tenant)(?:\\s+[a-z])?\\s+(?:to\\s+(?:the\\s+)?(?:landlord)(?:\\s+[a-z])?\\s+)?(?:(?:of|on|with|requires?|is|must be|shall be|will be)\\s+)?)(?P<value>\\d+)\\s+days?\\b",
             "threshold": 0
           }
         ]
@@ -320,8 +320,8 @@
         ],
         "greater_than": [
           {
-            "left_pattern": "\\b(?:employee|candidate)\\b[^.;]{0,90}?\\b(?P<value>\\d+)\\s+days?\\b",
-            "right_pattern": "\\bemployer\\b[^.;]{0,90}?\\b(?P<value>\\d+)\\s+days?\\b",
+            "left_pattern": "(?:\\b(?:the\\s+)?(?:employee|candidate)(?:\\s+[a-z])?\\s+(?:(?:(?:must|shall|will|may|agrees to)\\s+)?(?:give|provide)|gives|provides)\\s+(?:(?:to\\s+)?(?:the\\s+)?(?:employer)(?:\\s+[a-z])?\\s+)?(?:at least\\s+)?|\\b(?:the\\s+)?(?:employee|candidate)(?:\\s+[a-z])?\\s+(?:may|can|will|must|shall)\\s+(?:end|terminate)(?:\\s+(?:it|the tenancy|the employment|employment|the agreement))?\\s+(?:on|with)\\s+|\\bby\\s+(?:the\\s+)?(?:employee|candidate)(?:\\s+[a-z])?\\s+(?:to\\s+(?:the\\s+)?(?:employer)(?:\\s+[a-z])?\\s+)?(?:(?:of|on|with|requires?|is|must be|shall be|will be)\\s+)?)(?P<value>\\d+)\\s+days?\\b",
+            "right_pattern": "(?:\\b(?:the\\s+)?(?:employer)(?:\\s+[a-z])?\\s+(?:(?:(?:must|shall|will|may|agrees to)\\s+)?(?:give|provide)|gives|provides)\\s+(?:(?:to\\s+)?(?:the\\s+)?(?:employee|candidate)(?:\\s+[a-z])?\\s+)?(?:at least\\s+)?|\\b(?:the\\s+)?(?:employer)(?:\\s+[a-z])?\\s+(?:may|can|will|must|shall)\\s+(?:end|terminate)(?:\\s+(?:it|the tenancy|the employment|employment|the agreement))?\\s+(?:on|with)\\s+|\\bby\\s+(?:the\\s+)?(?:employer)(?:\\s+[a-z])?\\s+(?:to\\s+(?:the\\s+)?(?:employee|candidate)(?:\\s+[a-z])?\\s+)?(?:(?:of|on|with|requires?|is|must be|shall be|will be)\\s+)?)(?P<value>\\d+)\\s+days?\\b",
             "multiplier": 2
           }
         ]
@@ -332,7 +332,7 @@
         ],
         "greater_than": [
           {
-            "left_pattern": "\\b(?:employee|candidate)\\b[^.;]{0,90}?\\b(?P<value>\\d+)\\s+days?\\b",
+            "left_pattern": "(?:\\b(?:the\\s+)?(?:employee|candidate)(?:\\s+[a-z])?\\s+(?:(?:(?:must|shall|will|may|agrees to)\\s+)?(?:give|provide)|gives|provides)\\s+(?:(?:to\\s+)?(?:the\\s+)?(?:employer)(?:\\s+[a-z])?\\s+)?(?:at least\\s+)?|\\b(?:the\\s+)?(?:employee|candidate)(?:\\s+[a-z])?\\s+(?:may|can|will|must|shall)\\s+(?:end|terminate)(?:\\s+(?:it|the tenancy|the employment|employment|the agreement))?\\s+(?:on|with)\\s+|\\bby\\s+(?:the\\s+)?(?:employee|candidate)(?:\\s+[a-z])?\\s+(?:to\\s+(?:the\\s+)?(?:employer)(?:\\s+[a-z])?\\s+)?(?:(?:of|on|with|requires?|is|must be|shall be|will be)\\s+)?)(?P<value>\\d+)\\s+days?\\b",
             "threshold": 0
           }
         ]

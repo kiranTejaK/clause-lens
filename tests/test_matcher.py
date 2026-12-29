@@ -137,6 +137,58 @@ def test_threshold_boundaries_and_unknown_facts_do_not_confirm_findings(text, ru
     assert not match_clauses_against_playbook(chunk_contract_text(text), rules, text)
 
 
+@pytest.mark.parametrize(("rule_id", "first_party", "second_party"), [
+    ("RENT-002", "Landlord", "Tenant"),
+    ("JOB-005", "Employer", "Employee"),
+])
+@pytest.mark.parametrize(("first_days", "second_days", "expected"), [
+    (15, 90, True), (30, 30, False), (90, 15, False), (15, 30, False),
+])
+def test_notice_giver_binding_with_both_parties_named(
+    rule_id, first_party, second_party, first_days, second_days, expected,
+):
+    text = (
+        f"{first_party} must give {second_party} {first_days} days' notice; "
+        f"{second_party} must give {first_party} {second_days} days' notice."
+    )
+    rules = [rule for rule in load_playbook() if rule.rule_id == rule_id]
+    findings = match_clauses_against_playbook(chunk_contract_text(text), rules, text)
+    assert bool(findings) is expected
+    if findings:
+        assert findings[0].citation_text == text
+
+
+@pytest.mark.parametrize(("rule_id", "first_party", "second_party"), [
+    ("RENT-002", "Landlord", "Tenant"),
+    ("JOB-005", "Employer", "Employee"),
+])
+@pytest.mark.parametrize("obligation", ["shall", "agrees to", "will"])
+def test_notice_giver_binding_supports_alternative_obligations(
+    rule_id, first_party, second_party, obligation,
+):
+    text = (
+        f"{first_party} {obligation} give {second_party} 15 days' notice; "
+        f"{second_party} {obligation} give {first_party} 90 days' notice."
+    )
+    rules = [rule for rule in load_playbook() if rule.rule_id == rule_id]
+    assert match_clauses_against_playbook(chunk_contract_text(text), rules, text)
+
+
+@pytest.mark.parametrize(("rule_id", "first_party", "second_party"), [
+    ("RENT-002", "landlord", "tenant"),
+    ("JOB-005", "employer", "employee"),
+])
+def test_notice_giver_binding_supports_explicit_by_party_wording(
+    rule_id, first_party, second_party,
+):
+    text = (
+        f"Notice by the {first_party} is 15 days; "
+        f"notice by the {second_party} is 90 days."
+    )
+    rules = [rule for rule in load_playbook() if rule.rule_id == rule_id]
+    assert match_clauses_against_playbook(chunk_contract_text(text), rules, text)
+
+
 def keyword_rule(keyword="rent"):
     return PlaybookRuleSchema(
         rule_id="CUSTOM-001", document_type="general_agreement", category="example",

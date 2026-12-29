@@ -9,7 +9,7 @@ pending links after the corresponding commit or pull request exists.
 | 2026-12-27 | Day 2 — Understand & Plan | Define two-tier support, architecture, 15-rule v1 playbook, and three synthetic golden contracts with exact expected findings | Architecture planning, structured fixture authoring, source-grounded design review, terminal validation | Actual session: GPT-6; reasoning effort not exposed. Requested alternatives: GPT-6.1 Sol (medium) or GPT-6.3 Astra (medium), neither verified as active | Keep routing and playbooks data-driven, separate deterministic decisions from extraction, and define traceable golden expectations before implementation; record available runtime metadata rather than claim an unverified model selection | Pending commit/PR |
 | 2026-12-28 | Day 3 — Build | Implement environment config, lazy-connect database foundations, four ORM models, strict Pydantic schemas, exact-offset clause chunking, and offline unit tests | Code generation, architecture reconciliation, dependency management, edge-case testing, terminal validation | GPT-6; reasoning effort not exposed by runtime | Keep source citations deterministic and data validation strict; test persistence constraints in memory and block connections during fresh-import verification without requiring live PostgreSQL or Redis | Pending commit/PR |
 | 2026-12-29 | Day 4 — Build & Test | Implement validated playbook loading, two-tier routing, data-driven pattern/keyword matching with exact citations, capped scoring, and golden evaluation | Deterministic service implementation, declarative rule design, regression testing, terminal validation | GPT-6; reasoning effort not exposed by runtime | Keep matching offline and independent of persistence/LLMs; use JSON predicates instead of per-type evaluator branches; test exact positive and negative expectations without modifying synthetic contracts or golden labels | Pending commit/PR |
-| 2026-12-29 | Day 4 — Review follow-up | Address all three @codex review findings: preserve substantive numbered provisions, scope lock-in duration captures, and discover routing types/signals from JSON playbooks | Review-driven fixes, regression testing, configuration/schema integration, terminal validation | GPT-6; reasoning effort not exposed by runtime | Keep exact citations while distinguishing labels from provisions; compare only the lock-in duration; remove fixed-type schema and router barriers so a new JSON file works end to end. Continue on feat/models-and-chunker as directed | Pending commit/PR |
+| 2026-12-29 | Day 4 — Review follow-up | Address @codex review findings: preserve substantive numbered provisions, scope lock-in duration captures, discover routing types/signals from JSON playbooks; second P2 fix binds RENT-002 and JOB-005 notice durations to the giver rather than the recipient | Review-driven fixes, regression testing, configuration/schema integration, terminal validation | GPT-6; reasoning effort not exposed by runtime | Keep exact citations and party attribution correct; remove fixed-type schema/router barriers; replace loose party-to-number scans with explicit notice-giving actions or by-party wording. Continue on feat/models-and-chunker as directed | Pending commit/PR |
 
 Day 1 validation: `uv run ruff check .` passed; `uv run pytest` passed (1 test)
 on Python 3.14.2. The test run emitted one upstream Starlette deprecation warning
@@ -64,3 +64,21 @@ multi-type ties, empty configuration, and cross-file duplicate IDs. All golden
 fixture expectations remain unchanged. The existing upstream Starlette warning
 remains. Changes are on feat/models-and-chunker per the user's branch correction;
 no commit or push was performed by this review-fix task.
+
+Second @codex review P2 follow-up: replaced the loose `party\b[^.;]{0,90}?`
+numeric prefixes in RENT-002 and JOB-005 with subject/action patterns for
+`must/shall/will/may/agrees to give/provide`, direct `gives/provides`, and explicit
+`by the party` wording. Optional recipients follow the giving verb; their names
+cannot start a match without their own giving action. Existing subject-led
+`may end it on N days` and synthetic role-label suffixes remain supported.
+Both the ratio comparison and the positive-notice comparison use the corrected
+left patterns. Notice counts still use the named `value` capture and preserve
+the strict greater-than-two-times threshold.
+
+Added 16 regressions covering all four requested two-party provisions, reversed
+asymmetry, the exact 2:1 boundary, alternative obligation verbs, and explicit
+by-party wording. Before the fix, eight new positive cases failed; after the fix,
+`uv run ruff check .` passed and `uv run pytest` with `UV_OFFLINE=1` passed all
+154 tests on Python 3.14.2. Golden results remain unchanged, and the existing
+Starlette TestClient deprecation warning remains. No service calls or matcher
+code changes were needed.
