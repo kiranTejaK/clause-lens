@@ -8,12 +8,11 @@ Important terms can be hard to spot in dense agreements. ClauseLens aims to
 extract relevant clauses and apply transparent, deterministic checks to help
 people understand potential concerns. It is intended as an informational aid.
 
-The Day 4 offline engine adds playbook loading, two-tier document routing,
-keyword/pattern matching with exact clause citations, and risk scoring to the
-existing config, ORM models, schemas, and chunker. Tier 1 covers rental agreements
-and job offers; a general-agreement playbook provides Tier 2 fallback. Audit API
-endpoints, PDF extraction, live persistence, retrieval, and LLM integration remain
-planned. Current matching is a limited heuristic, not a legal assessment.
+The Day 5 API accepts UTF-8 text and text-based PDF uploads, runs the deterministic
+audit engine, and stores results in memory for retrieval. Tier 1 covers rental
+agreements and job offers; a general-agreement playbook provides Tier 2 fallback.
+Live persistence, retrieval augmentation, and LLM integration remain planned.
+Current matching is a limited heuristic, not a legal assessment.
 
 ## Planned lifecycle
 
@@ -38,6 +37,27 @@ uv run uvicorn app.main:app --reload
 
 `GET http://127.0.0.1:8000/health` returns
 `{"status": "ok", "service": "clauselens"}`.
+
+Upload one synthetic agreement and use the returned `id` to retrieve its result:
+
+```powershell
+curl.exe -F "file=@fixtures/synthetic_contracts/rental_agreement_sample.txt" http://127.0.0.1:8000/api/v1/documents/audit
+curl.exe http://127.0.0.1:8000/api/v1/documents/<document_id>
+```
+
+POST returns HTTP 200 with the completed audit. Add form field
+`document_type_override` to select a registered playbook type. GET returns the
+same stored result, or 404 when the UUID is absent. Invalid uploads/overrides and
+malformed UUIDs return 422. Uploads are limited to 5 MiB and PDFs to 100 pages;
+every PDF page must contain readable text. Image-only, mixed text/blank-image,
+encrypted, and corrupt PDFs are rejected; OCR is not included.
+
+The default audit store is local to one process and clears on restart. Identical
+extracted text uses the engine's existing content-derived ID; another upload of
+that text replaces the previous result for that ID. This is a local development
+API without authentication or cross-worker persistence. `get_audit_store` is the
+dependency to replace with a PostgreSQL adapter in Day 6. No database or Redis is
+required to run the API or its tests.
 
 ```powershell
 uv run ruff check .
