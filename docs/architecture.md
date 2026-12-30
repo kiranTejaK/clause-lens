@@ -1,10 +1,58 @@
 # ClauseLens architecture — Day 2 plan
 
-Status: the Day 2 target design, with the Day 3–4 subsets noted below. The
-application still exposes only the Day 1 `/health` endpoint. The offline text
-audit engine now exists alongside config, ORM foundations, schemas, and chunking.
-Audit routes, PDF parsing, retrieval, live persistence, and LLM integration remain
-planned.
+Status: the Day 2 target design, with the Day 3–5 subsets noted below. The
+application exposes `/health` and synchronous v1 audit upload/read endpoints.
+The offline engine, TXT/PDF extraction, and in-memory result store are implemented.
+Retrieval augmentation, live persistence, and LLM integration remain planned.
+
+## Day 5 HTTP and extraction boundary
+
+`POST /api/v1/documents/audit` accepts multipart `file` and optional form field
+`document_type_override`, returning HTTP 200 with `DocumentAuditResponse` after
+extraction and audit complete. `GET /api/v1/documents/{document_id}` accepts a UUID
+and returns that stored response or 404; malformed UUIDs return 422. Extraction
+failures, missing files, and invalid/unregistered overrides return 422 with safe
+messages. This synchronous Day 5 contract supersedes the original 202/job-status
+proposal below for current implementation. Negotiation drafting is not exposed.
+
+The extractor accepts case-insensitive `.txt` and `.pdf` suffixes and does not
+trust a client-supplied MIME type as evidence of a readable document. TXT decoding
+uses UTF-8 with optional BOM removal and preserves source line endings. PDF
+extraction uses strict `pypdf.PdfReader`, joins page text with double newlines,
+and rejects encrypted, corrupt, image-only, and mixed unreadable-page documents.
+Blank pages are conservatively rejected along with scanned pages. There is no
+OCR. Citations address the extracted text, not PDF byte offsets or page boxes.
+`ExtractionError` carries a stable reason code and public message; parser
+exception details are not returned or logged by application code.
+
+The endpoint reads at most 5 MiB plus one byte before extraction rejects an
+oversized file. PDFs may contain at most 100 pages. These are application-level
+checks after multipart parsing; deployment-level body limits, parsing timeouts,
+and PDF decompression resource isolation remain future work.
+
+`AuditResultStore` is a two-method protocol (`save_audit_result`,
+`get_audit_result`), supplied by the `get_audit_store` FastAPI dependency. The
+default `InMemoryAuditResultStore` protects its UUID-string dictionary with a
+lock and deep-copies values on save/read. `clear_store` resets the default test
+store. Day 6 can supply a SQLAlchemy-backed dependency without changing the route
+URLs or response model. The API imports no ORM/database module and opens no
+PostgreSQL or Redis connections. CPU/file processing runs in synchronous route
+functions rather than blocking the async event loop.
+
+Results are process-local, volatile, and not shared across workers. Re-uploading
+identical extracted text replaces the result under its existing engine-derived
+ID; production upload identity and ownership remain deferred. Authentication is
+not implemented, so this stage is for local synthetic-fixture development.
+
+Structured events record audit duration, upload byte count, clause/finding counts,
+risk score, routed type, document ID, and rejection reason codes. They omit
+filenames, raw text, citations, request bodies, and parser messages. TestClient
+tests capture stdout/stderr and Python logs for successful TXT/PDF uploads and a
+corrupt PDF, verifying private synthetic body/filename/parser markers are absent.
+PDF fixtures are generated locally in tests, including a true image-only page.
+
+Implementation references: [FastAPI uploads](https://fastapi.tiangolo.com/tutorial/request-files/)
+and [pypdf text extraction](https://pypdf.readthedocs.io/en/stable/user/extract-text.html).
 
 ## Day 4 offline audit engine
 
@@ -145,7 +193,7 @@ cross-document comparisons, and jurisdiction-specific legal advice are deferred.
 Reject encrypted, corrupt, unsupported, empty, or image-only inputs explicitly;
 do not treat unreadable content as a clean agreement or route it to fallback.
 Mixed or ambiguous readable agreements use Tier 2 and carry a coverage warning.
-File-size, page-count, and processing-time limits will be set before upload work.
+Day 5 applies file-size and page-count limits; processing timeouts remain planned.
 
 ## End-to-end data flow
 
@@ -259,7 +307,8 @@ bounded caches, not as the source of truth for findings or uploaded text.
 
 ## Planned API
 
-These endpoints are specifications only. They do not exist in the Day 1 app.
+This is the longer-term asynchronous/authenticated target. Day 5 implements the
+synchronous POST/GET contract documented above; the negotiation route is absent.
 
 | Endpoint | Planned behavior |
 | --- | --- |

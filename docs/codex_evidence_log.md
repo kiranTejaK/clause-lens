@@ -10,6 +10,7 @@ pending links after the corresponding commit or pull request exists.
 | 2026-12-28 | Day 3 — Build | Implement environment config, lazy-connect database foundations, four ORM models, strict Pydantic schemas, exact-offset clause chunking, and offline unit tests | Code generation, architecture reconciliation, dependency management, edge-case testing, terminal validation | GPT-6; reasoning effort not exposed by runtime | Keep source citations deterministic and data validation strict; test persistence constraints in memory and block connections during fresh-import verification without requiring live PostgreSQL or Redis | Pending commit/PR |
 | 2026-12-29 | Day 4 — Build & Test | Implement validated playbook loading, two-tier routing, data-driven pattern/keyword matching with exact citations, capped scoring, and golden evaluation | Deterministic service implementation, declarative rule design, regression testing, terminal validation | GPT-6; reasoning effort not exposed by runtime | Keep matching offline and independent of persistence/LLMs; use JSON predicates instead of per-type evaluator branches; test exact positive and negative expectations without modifying synthetic contracts or golden labels | Pending commit/PR |
 | 2026-12-29 | Day 4 — Review follow-up | Address @codex review findings: preserve substantive numbered provisions, scope lock-in duration captures, discover routing types/signals from JSON playbooks; second P2 fix binds RENT-002 and JOB-005 notice durations to the giver rather than the recipient | Review-driven fixes, regression testing, configuration/schema integration, terminal validation | GPT-6; reasoning effort not exposed by runtime | Keep exact citations and party attribution correct; remove fixed-type schema/router barriers; replace loose party-to-number scans with explicit notice-giving actions or by-party wording. Continue on feat/models-and-chunker as directed | Pending commit/PR |
+| 2026-12-30 | Day 5 — Build & Test | Expose synchronous v1 audit/read endpoints, add TXT/PDF extraction and typed errors, introduce an injectable in-memory store, and test upload/retrieval/log privacy | API implementation, dependency management, integration testing, synthetic PDF generation, terminal validation | GPT-6; reasoning effort not exposed by runtime | Keep endpoint schemas stable for a future PostgreSQL adapter; exercise readable and unreadable uploads without live services; restrict application logs to metrics and safe reason codes | Pending commit/PR |
 
 Day 1 validation: `uv run ruff check .` passed; `uv run pytest` passed (1 test)
 on Python 3.14.2. The test run emitted one upstream Starlette deprecation warning
@@ -107,3 +108,21 @@ unchanged; the existing Starlette TestClient warning remains. Model: GPT-6;
 reasoning effort not exposed by runtime. Rationale: correct lexical attribution
 without adding contract-specific matcher code or external services. Commit/PR:
 pending. Changes remain on feat/models-and-chunker.
+
+Day 5 validation: `uv sync` installed pypdf and python-multipart and updated
+`uv.lock`; `uv run ruff check .` passed; `uv run pytest` with `UV_OFFLINE=1`
+passed all 218 tests on Python 3.14.2. The existing upstream Starlette TestClient
+deprecation warning remains. All three golden uploads return HTTP 200 and their
+exact expected findings, then GET returns the identical stored response.
+Tests also cover a generated text PDF, a true image-only PDF, blank/mixed-page
+and encrypted PDFs, corrupt bytes, invalid UTF-8, UTF-8 BOM/Unicode/CRLF text,
+missing/unsupported/oversized uploads, page limits, overrides, unknown UUIDs,
+defensive store copies, store clearing, and dependency replacement.
+
+Log-capture tests for successful TXT and PDF uploads and corrupt-PDF rejection
+verify that synthetic contract body markers, private filename markers, and PDF
+parser payload markers are absent from stdout/stderr and Python logs. Structured
+completion events contain metrics only; rejection events contain safe reason
+codes. No live database, Redis, LLM, or external document source is used. The
+existing feat/models-and-chunker branch was reused and fast-forwarded to merged
+Day 4 main; this task did not create a new branch, commit, or push.

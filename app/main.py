@@ -1,10 +1,12 @@
-"""Day 1 health endpoint and structured logging."""
+"""Health and v1 audit endpoints with structured metadata-only logging."""
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 import structlog
 from fastapi import FastAPI, Request, Response
+
+from app.api.v1.documents import router as documents_router
 
 structlog.configure(
     processors=[
@@ -23,6 +25,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="ClauseLens", lifespan=lifespan)
+app.include_router(documents_router, prefix="/api/v1")
 
 
 @app.middleware("http")
