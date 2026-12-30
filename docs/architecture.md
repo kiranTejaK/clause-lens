@@ -1,9 +1,90 @@
 # ClauseLens architecture — Day 2 plan
 
-Status: the Day 2 target design, with the Day 3 subset noted below. The application
-still exposes only the Day 1 `/health` endpoint. Configuration, ORM foundations,
-strict schemas, and plain-text chunking now exist; audit routes, PDF parsing,
-retrieval, deterministic risk evaluation, and LLM integration remain planned.
+Status: the Day 2 target design, with the Day 3–4 subsets noted below. The
+application still exposes only the Day 1 `/health` endpoint. The offline text
+audit engine now exists alongside config, ORM foundations, schemas, and chunking.
+Audit routes, PDF parsing, retrieval, live persistence, and LLM integration remain
+planned.
+
+## Day 4 offline audit engine
+
+`audit_contract_text(filename, raw_text, document_type_override=None)` loads the
+validated local playbook, routes readable text, chunks it, matches the selected
+playbook, and returns `DocumentAuditResponse`. It imports no ORM/database module,
+opens no service connections, writes nothing, and makes no model calls. Empty or
+whitespace-only input and unknown overrides are rejected. A validated override
+selects one playbook; it never stacks Tier 1 and Tier 2 rules.
+
+Routing counts distinct case-insensitive, bounded domain signals once each.
+Specialist routing requires at least two signals and a margin of at least two
+over the runner-up domain. Weak or mixed evidence selects `general_agreement`.
+This is a conservative
+lexical heuristic, not document understanding; negated domain mentions and
+unusual wording can still affect routing. The loader discovers sorted `*.json`
+files in `fixtures/playbook/` (or an explicit directory). Rules may declare
+`routing_signals`; signals are grouped by `document_type` and deduplicated after
+normalization. A new JSON playbook containing a new type, rules, and at least two
+distinct signals is routable without Python edits. The general fallback does
+not compete for specialist signal scores. Duplicate rule IDs across files fail
+validation. Each audit uses one loaded registry for routing and rule selection.
+Schemas validate snake-case type identifiers; overrides must also be registered
+in the loaded playbooks. A standalone schema does not perform file I/O.
+
+The JSON playbook now contains optional `match_conditions`. Each condition has
+ANDed `all_patterns`, exclusionary `none_patterns`, and optional `greater_than`
+comparisons; alternative conditions are ORed. A numeric comparison uses a named
+`value` capture on the left and either a fixed `threshold` or a `right_pattern`,
+with an optional positive integer `multiplier`. For example, ordinary notice
+compares tenant days against twice landlord days. Missing numeric evidence does
+not match. Regex syntax, comparison structure, and unique rule IDs are validated
+when loading. Patterns are trusted repository configuration, not user-uploaded
+regexes. No prose guidance is executed, and no per-type or per-rule dispatch table
+is used in the matcher. Adding a rule using existing predicates requires JSON
+data and test examples only.
+
+Search normalization folds case, whitespace, Unicode compatibility characters,
+dash variants, and apostrophe variants without altering source text. Bounded
+literal keywords gate candidates; declarative patterns then narrow them to
+explicit risk signals. Short label-only headings are excluded from evidence;
+sentence-like numbered provisions are preserved even when chunking labels the
+whole provision as a heading. Sentence punctuation, obligation wording, common
+operative verbs, and length provide a conservative heuristic distinction. Rules
+without `match_conditions` provide keyword-only review signals; all 15 shipped
+rules include conditions. Loaded JSON is validated through `PlaybookRuleSchema`;
+invalid or duplicate-ID playbooks fail visibly.
+
+Findings are deduplicated by `(clause_index, rule_id)` and cite the entire exact
+`raw_text[start_offset:end_offset]` clause, including heading and whitespace.
+The matcher rejects inconsistent slices instead of producing unverifiable
+citations. UUID5 identities derive from source text and chunk coordinates for
+repeatable offline evaluation; identical source text shares an offline identity
+regardless of filename. These are not production tenancy or persistence IDs.
+Only the response's UTC `created_at` timestamp changes between identical runs.
+
+Current risk weights replace the original draft below: high = 25, medium = 12,
+low = 5; sum unique `(document_id, clause_id, rule_id)` signals and cap at 100.
+These scores are product heuristics, not legal probabilities or enforceability
+assessments. Zero means no matched signals, not that a document is safe.
+
+Golden evaluation requires exactly three findings at the specified headings for
+each fixture, with every expected verbatim quote contained in the corresponding
+source citation. Expected scores are rental 62, job offer 75, and general 62.
+All synthetic contracts and golden expectations remain unchanged. Additional
+positive/negative microcontracts cover every one of the 15 rules. Tuning includes
+bounded phrases, inflected renewal/competitor keywords, numeric notice comparison,
+emergency-access and personal-IP exclusions, and distinguishing actual fees from
+the phrase `penalty-free exit`. The RENT-001 numeric capture is bound to the
+duration immediately before `month(s) lock-in` or after `lock-in [period] [of]`;
+unrelated lease durations are not used to evaluate its threshold.
+
+The engine is intentionally a limited lexical auditor: it cannot reliably infer
+all exceptions, double negation, spelled-out numeric durations, omitted terms,
+or facts split across clauses. Broad exclusions can also hide risks where mixed
+safe and unsafe provisions share a clause. Some expressions outside the shipped
+patterns will be missed. Unmatched/unknown cases are not represented as a legal
+pass; a future evaluation-status schema must make uncertainty explicit. Retrieval,
+structured extraction, full guidance coverage, and a larger negative corpus remain
+future work. The three golden fixtures alone do not demonstrate general accuracy.
 
 ## Day 3 implementation subset
 
@@ -36,9 +117,9 @@ heading line without its line terminator, or null for preambles/paragraphs.
 The chunker does not infer a legal hierarchy: numbered subclauses become separate
 chunks, and short all-caps lines are heading candidates. Numbered lists and
 all-caps body lines can therefore produce extra boundaries; PDF layout and more
-advanced segmentation are deferred. Strict schemas currently limit document
-types to the three v1 types as requested; a future playbook registry must supply
-boundary validation when runtime support is generalized to new JSON playbooks.
+advanced segmentation are deferred. The Day 4 review follow-up replaces the
+original three-type Literal boundary with identifier validation and a discovered
+playbook registry, allowing configured new types through the entire offline path.
 
 Reference implementation guidance:
 [SQLAlchemy engine construction](https://docs.sqlalchemy.org/en/20/core/engines.html),
@@ -53,7 +134,7 @@ and [pgvector SQLAlchemy types](https://github.com/pgvector/pgvector-python#sqla
 | 1 | `job_offer` | Deep employment-offer playbook; dedicated golden fixtures |
 | 2 | `general_agreement` | Universal fallback for freelance/service agreements, NDAs, SaaS terms, and other readable agreements |
 
-Tier 1 is a support target, not a claim that the current scaffold can audit.
+Deep Tier 1 coverage remains a support target beyond the current lexical engine.
 Tier 2 checks common contractual risks and does not promise specialist coverage
 of every agreement type. Risk flags identify review and negotiation concerns;
 they do not determine legality or enforceability in any jurisdiction.
@@ -114,8 +195,8 @@ flowchart TD
    Validate facts, types, and spans before deterministic evaluation. Unknown or
    conflicting facts produce `needs_review`, not a positive finding or a pass.
 6. **Risk scoring and exact citations:** A confirmed finding inherits its rule's
-   severity (`high`, `medium`, `low`). Use draft weights 3, 2, and 1 respectively;
-   document risk score is their sum over unique `(rule_id, clause_id)` findings.
+   severity (`high`, `medium`, `low`). Day 4 uses weights 25, 12, and 5 respectively;
+   sum unique `(rule_id, clause_id)` findings and cap the document score at 100.
    These weights are product heuristics, not legal thresholds or probabilities.
    Keep severity counts and review-required counts beside the score. Zero means
    no confirmed matches in the selected playbook, not a legally safe contract.
@@ -139,18 +220,19 @@ available. PDF bounding boxes are optional future metadata, not fabricated data.
 five for each supported document type. Its required fields are `rule_id`,
 `document_type`, `category`, `title`, `severity`, `keywords`, `check_guidance`,
 and `negotiation_tip`. IDs are stable; revisions will be versioned rather than
-silently changing historical findings. Keywords generate candidates, never
-findings on their own. Check guidance specifies conditions, exclusions, and
-illustrative thresholds for later deterministic implementation.
+silently changing historical findings. The 15 shipped rules use keywords to
+generate candidates and validated `match_conditions` for risk patterns and
+exclusions. Prose check guidance remains broader than the implemented heuristics.
 
-The future loader will discover JSON playbook files and group rules by
+The loader discovers JSON playbook files and groups rules by
 `document_type`; there will be no hardcoded list of types in the evaluator or
 router. New types must fit the shared extraction-fact and declarative-predicate
 contract and require only a new JSON playbook file for runtime support. Golden
-fixtures document the new coverage. Finalizing that declarative predicate schema
-is a Build-stage prerequisite: prose `check_guidance` is not executable code and
-must not be handed to an LLM to make final risk decisions. Unsupported predicates
-or malformed playbooks fail validation visibly instead of being silently skipped.
+fixtures document the new coverage. Day 4 implements a limited declarative
+predicate schema and a shared routing registry; richer extraction facts remain
+future work. Prose `check_guidance` is not executable code and must not be handed to an
+LLM to make final risk decisions. Unsupported predicates or malformed playbooks
+fail validation visibly instead of being silently skipped.
 
 ## Planned PostgreSQL schema
 
@@ -196,8 +278,9 @@ quotes, bodies, prompts, credentials, and PII.
 
 `fixtures/synthetic_contracts/expected_findings.json` maps each sample filename
 to its routed document type and exactly three intended findings. Each finding
-records a rule ID, exact clause heading, and verbatim evidence quote. These are
-future auditor acceptance targets, not tests of an implemented auditor today.
+records a rule ID, exact clause heading, and verbatim evidence quote. Day 4 tests
+exercise these targets against the offline engine; future retrieval and LLM
+implementations must retain the same expectations.
 
 Acceptance requires the expected type and exact `(rule_id, clause_heading)` set,
 without extra findings from balanced control clauses. Validate quote membership

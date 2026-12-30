@@ -5,9 +5,39 @@
     "category": "lock_in",
     "title": "Excessive tenant lock-in",
     "severity": "high",
-    "keywords": ["lock-in", "minimum occupancy", "remaining rent", "early exit"],
+    "keywords": [
+      "lock-in",
+      "minimum occupancy",
+      "remaining rent",
+      "early exit"
+    ],
     "check_guidance": "Flag a tenant lock-in longer than 12 months when early exit requires all remaining rent or offers no reasonable break option. This is a product heuristic, not a legal maximum. Do not flag the lease duration alone or a longer lease with a reasonable break option. If exit rights cannot be established, mark needs_review.",
-    "negotiation_tip": "Request a shorter lock-in and a clear break option with a capped, documented early-exit cost."
+    "negotiation_tip": "Request a shorter lock-in and a clear break option with a capped, documented early-exit cost.",
+    "match_conditions": [
+      {
+        "all_patterns": [
+          "\\block in\\b",
+          "\\b(?:all rent remaining|all remaining rent|no (?:ordinary |reasonable )?(?:early exit|break) option)\\b"
+        ],
+        "none_patterns": [
+          "\\b(?:no|not|without) (?:a )?lock in\\b"
+        ],
+        "greater_than": [
+          {
+            "left_pattern": "\\b(?:lock in(?: period)?(?: of| is| lasts| for)?\\s+|(?=\\d+\\s+months?\\s+lock in\\b))(?P<value>\\d+)\\s+months?\\b",
+            "threshold": 12
+          }
+        ]
+      }
+    ],
+    "routing_signals": [
+      "landlord",
+      "tenant",
+      "security deposit",
+      "rent",
+      "lease",
+      "lock-in"
+    ]
   },
   {
     "rule_id": "RENT-002",
@@ -15,9 +45,40 @@
     "category": "notice_period",
     "title": "Asymmetric ordinary termination notice",
     "severity": "medium",
-    "keywords": ["tenant notice", "landlord notice", "termination", "days' notice"],
+    "keywords": [
+      "tenant notice",
+      "landlord notice",
+      "termination",
+      "days' notice",
+      "notice"
+    ],
     "check_guidance": "Compare tenant and landlord notice for the same ordinary termination event. Flag when the tenant must give more than twice the landlord's notice, or the landlord may terminate immediately while the tenant must give notice. Do not compare ordinary notice with emergency or uncured-breach termination; equal periods do not trigger. Missing periods require review.",
-    "negotiation_tip": "Ask for equal ordinary termination notice periods and separately defined breach remedies."
+    "negotiation_tip": "Ask for equal ordinary termination notice periods and separately defined breach remedies.",
+    "match_conditions": [
+      {
+        "all_patterns": [
+          "\\bnotice\\b"
+        ],
+        "greater_than": [
+          {
+            "left_pattern": "(?:\\b(?:the\\s+)?(?:tenant)(?:\\s+[a-z])?\\s+(?:(?:(?:must|shall|will|may|agrees to)\\s+)?(?:give|provide)|gives|provides)\\s+(?:(?:to\\s+)?(?:the\\s+)?(?:landlord)(?:\\s+[a-z])?\\s+)?(?:at least\\s+)?|\\b(?:the\\s+)?(?:tenant)(?:\\s+[a-z])?\\s+(?:may|can|will|must|shall)\\s+(?:end|terminate)(?:\\s+(?:it|the tenancy|the employment|employment|the agreement))?\\s+(?:on|with)\\s+|\\bby\\s+(?:the\\s+)?(?:tenant)(?:\\s+[a-z])?\\s+(?:to\\s+(?:the\\s+)?(?:landlord)(?:\\s+[a-z])?\\s+)?(?:(?:of|on|with|requires?|is|must be|shall be|will be)\\s+)?)(?P<value>\\d+)\\s+days?\\b",
+            "right_pattern": "(?:\\b(?:the\\s+)?(?:landlord)(?:\\s+[a-z])?\\s+(?:(?:(?:must|shall|will|may|agrees to)\\s+)?(?:give|provide)|gives|provides)\\s+(?:(?:to\\s+)?(?:the\\s+)?(?:tenant)(?:\\s+[a-z])?\\s+)?(?:at least\\s+)?|\\b(?:the\\s+)?(?:landlord)(?:\\s+[a-z])?\\s+(?:may|can|will|must|shall)\\s+(?:end|terminate)(?:\\s+(?:it|the tenancy|the employment|employment|the agreement))?\\s+(?:on|with)\\s+|\\bby\\s+(?:the\\s+)?(?:landlord)(?:\\s+[a-z])?\\s+(?:to\\s+(?:the\\s+)?(?:tenant)(?:\\s+[a-z])?\\s+)?(?:(?:of|on|with|requires?|is|must be|shall be|will be)\\s+)?)(?P<value>\\d+)\\s+days?\\b",
+            "multiplier": 2
+          }
+        ]
+      },
+      {
+        "all_patterns": [
+          "(?:^|[.;])\\s*(?:(?=[^.;]*\\b(?:for convenience|without (?:any )?cause|without (?:any )?breach|for any reason)\\b)|(?![^.;]*\\b(?:(?:only|solely|exclusively)\\s+(?:(?:for|upon|on)\\s+)?|(?:for|upon|following|in (?:the )?event of|in case of)\\s+)(?:(?:an?|the)\\s+)?(?:(?:uncured |material )?breach|default|non payment|cause)\\b))[^.;]*?\\blandlord\\b[^.;]{0,90}\\b(?:immediately|without notice)\\b"
+        ],
+        "greater_than": [
+          {
+            "left_pattern": "(?:\\b(?:the\\s+)?(?:tenant)(?:\\s+[a-z])?\\s+(?:(?:(?:must|shall|will|may|agrees to)\\s+)?(?:give|provide)|gives|provides)\\s+(?:(?:to\\s+)?(?:the\\s+)?(?:landlord)(?:\\s+[a-z])?\\s+)?(?:at least\\s+)?|\\b(?:the\\s+)?(?:tenant)(?:\\s+[a-z])?\\s+(?:may|can|will|must|shall)\\s+(?:end|terminate)(?:\\s+(?:it|the tenancy|the employment|employment|the agreement))?\\s+(?:on|with)\\s+|\\bby\\s+(?:the\\s+)?(?:tenant)(?:\\s+[a-z])?\\s+(?:to\\s+(?:the\\s+)?(?:landlord)(?:\\s+[a-z])?\\s+)?(?:(?:of|on|with|requires?|is|must be|shall be|will be)\\s+)?)(?P<value>\\d+)\\s+days?\\b",
+            "threshold": 0
+          }
+        ]
+      }
+    ]
   },
   {
     "rule_id": "RENT-003",
@@ -25,9 +86,25 @@
     "category": "deposit",
     "title": "Automatic non-refundable deposit deductions",
     "severity": "high",
-    "keywords": ["non-refundable", "deposit deduction", "forfeited", "cleaning deduction"],
+    "keywords": [
+      "non-refundable",
+      "deposit deduction",
+      "forfeited",
+      "cleaning deduction"
+    ],
     "check_guidance": "Flag mandatory non-refundable deductions or deposit forfeiture regardless of property condition, actual loss, or itemized evidence. Do not flag refundable deposits with documented deductions for unpaid rent or damage beyond ordinary wear. Consider an explicit refund exception before confirming a match.",
-    "negotiation_tip": "Request a refundable deposit with itemized, evidenced deductions and a defined refund timeline."
+    "negotiation_tip": "Request a refundable deposit with itemized, evidenced deductions and a defined refund timeline.",
+    "match_conditions": [
+      {
+        "all_patterns": [
+          "\\b(?:deposit|deduction)\\b",
+          "\\b(?:non refundable|forfeited|regardless of (?:the )?(?:property condition|condition|actual loss))\\b"
+        ],
+        "none_patterns": [
+          "\\b(?:no|not|never) (?:mandatory )?(?:non refundable|automatic deductions?)\\b"
+        ]
+      }
+    ]
   },
   {
     "rule_id": "RENT-004",
@@ -35,9 +112,27 @@
     "category": "rent_escalation",
     "title": "Unilateral or uncapped rent escalation",
     "severity": "high",
-    "keywords": ["rent increase", "sole discretion", "revise rent", "escalation"],
+    "keywords": [
+      "rent increase",
+      "sole discretion",
+      "revise rent",
+      "escalation",
+      "increase rent",
+      "raise rent"
+    ],
     "check_guidance": "Flag a landlord's right to raise rent during the agreed term without tenant consent where no objective formula, cap, or advance notice is specified. Do not flag fixed rent, a mutually signed change, or a disclosed capped schedule with advance notice. Lack of a rent clause alone is not a match.",
-    "negotiation_tip": "Ask for fixed-term rent or a disclosed, capped escalation schedule with advance notice."
+    "negotiation_tip": "Ask for fixed-term rent or a disclosed, capped escalation schedule with advance notice.",
+    "match_conditions": [
+      {
+        "all_patterns": [
+          "\\b(?:(?:increase|raise|revise)\\b.{0,30}\\brent|rent\\b.{0,30}\\bincrease)\\b",
+          "\\b(?:sole discretion|without\\b.{0,40}\\b(?:consent|notice)|uncapped)\\b"
+        ],
+        "none_patterns": [
+          "\\b(?:may not|cannot|must not)\\b.{0,50}\\b(?:increase|raise|revise)\\b"
+        ]
+      }
+    ]
   },
   {
     "rule_id": "RENT-005",
@@ -45,9 +140,29 @@
     "category": "entry_inspection",
     "title": "Unrestricted routine landlord entry",
     "severity": "medium",
-    "keywords": ["entry", "inspection", "without notice", "at any time"],
+    "keywords": [
+      "entry",
+      "inspection",
+      "without notice",
+      "at any time",
+      "enter",
+      "inspections"
+    ],
     "check_guidance": "Flag routine inspection or entry rights allowing entry at any time without prior notice or tenant coordination. Exclude emergency-only access. Do not flag reasonable-hour inspections with at least 24 hours' notice and tenant coordination; 24 hours is a fixture heuristic, not a jurisdictional standard.",
-    "negotiation_tip": "Request advance notice and agreed reasonable hours for routine entry, with a narrow emergency exception."
+    "negotiation_tip": "Request advance notice and agreed reasonable hours for routine entry, with a narrow emergency exception.",
+    "match_conditions": [
+      {
+        "all_patterns": [
+          "\\b(?:entry|enter|inspection|inspections)\\b",
+          "\\b(?:without notice|at any time)\\b"
+        ],
+        "none_patterns": [
+          "\\b(?:limited to|only (?:in|for))\\b.{0,50}\\bemergenc(?:y|ies)\\b",
+          "\\bemergency only\\b",
+          "\\b(?:may not|cannot|must not)\\b.{0,50}\\b(?:enter|inspect)\\b"
+        ]
+      }
+    ]
   },
   {
     "rule_id": "JOB-001",
@@ -55,9 +170,49 @@
     "category": "non_compete",
     "title": "Aggressive post-employment non-compete",
     "severity": "high",
-    "keywords": ["non-compete", "competitor", "post-employment", "worldwide"],
+    "keywords": [
+      "non-compete",
+      "competitor",
+      "post-employment",
+      "worldwide",
+      "competes",
+      "competitors",
+      "competing"
+    ],
     "check_guidance": "Flag an express post-employment competitor work ban that is worldwide, applies to any role, or lasts longer than 12 months. These are review heuristics, not enforceability conclusions. Do not flag confidentiality duties alone or language expressly permitting competitor employment. Missing scope requires review.",
-    "negotiation_tip": "Ask to remove the work ban or narrow it to specific activities, duration, and geography after qualified local review."
+    "negotiation_tip": "Ask to remove the work ban or narrow it to specific activities, duration, and geography after qualified local review.",
+    "match_conditions": [
+      {
+        "all_patterns": [
+          "\\b(?:must not|may not|shall not|cannot|prohibited from)\\b.{0,100}\\b(?:work|compet(?:e|es|ing|itor|itors))\\b",
+          "\\bcompet(?:e|es|ing|itor|itors)\\b",
+          "\\b(?:after employment|post employment|employment ends|after termination)\\b",
+          "\\b(?:worldwide|anywhere in the world|any role)\\b"
+        ]
+      },
+      {
+        "all_patterns": [
+          "\\b(?:must not|may not|shall not|cannot|prohibited from)\\b.{0,100}\\b(?:work|compet(?:e|es|ing|itor|itors))\\b",
+          "\\bcompet(?:e|es|ing|itor|itors)\\b",
+          "\\b(?:after employment|post employment|employment ends|after termination)\\b"
+        ],
+        "greater_than": [
+          {
+            "left_pattern": "\\b(?:non compete|(?:must not|may not|shall not|cannot)\\s+(?:work|compete)|prohibited from (?:working|competing)|restrict(?:s|ed|ion)?)\\b(?:(?!\\b(?:months?|worked|tenure)\\b)[^.;]){0,120}?\\bfor\\s+(?P<value>\\d+)\\s+months?\\b",
+            "threshold": 12
+          }
+        ]
+      }
+    ],
+    "routing_signals": [
+      "employer",
+      "employee",
+      "compensation",
+      "salary",
+      "non-compete",
+      "offer letter",
+      "employment"
+    ]
   },
   {
     "rule_id": "JOB-002",
@@ -65,9 +220,27 @@
     "category": "intellectual_property",
     "title": "IP assignment extends to unrelated personal work",
     "severity": "high",
-    "keywords": ["all inventions", "outside working hours", "personal projects", "assignment"],
+    "keywords": [
+      "all inventions",
+      "outside working hours",
+      "personal projects",
+      "assignment"
+    ],
     "check_guidance": "Flag assignment of all personal inventions or creative work even when unrelated to the employer's business and made without employer resources. Check exclusions before flagging. Do not flag assignment limited to work within job duties with express prior-IP and unrelated-personal-project carve-outs.",
-    "negotiation_tip": "Limit assignment to employment-related work and explicitly exclude prior IP and unrelated personal projects."
+    "negotiation_tip": "Limit assignment to employment-related work and explicitly exclude prior IP and unrelated personal projects.",
+    "match_conditions": [
+      {
+        "all_patterns": [
+          "\\b(?:assign|assigns|assignment|ownership)\\b",
+          "\\b(?:unrelated personal|personal projects)\\b",
+          "\\b(?:all|including)\\b"
+        ],
+        "none_patterns": [
+          "\\b(?:unrelated personal projects|personal projects)\\b.{0,40}\\b(?:excluded|exempt|remain yours)\\b",
+          "\\b(?:excludes|excluding)\\b.{0,40}\\b(?:unrelated personal|personal projects)\\b"
+        ]
+      }
+    ]
   },
   {
     "rule_id": "JOB-003",
@@ -75,9 +248,27 @@
     "category": "bond_penalty",
     "title": "Punitive service bond or departure penalty",
     "severity": "high",
-    "keywords": ["service bond", "departure penalty", "training repayment", "liquidated damages"],
+    "keywords": [
+      "service bond",
+      "departure penalty",
+      "training repayment",
+      "liquidated damages",
+      "departure payment",
+      "repayment"
+    ],
     "check_guidance": "Flag a fixed departure payment unrelated to documented training costs, or a repayment obligation that never reduces as service is completed. Do not automatically flag capped repayment of documented optional training that declines proportionally over a stated period. Missing cost or repayment details require review rather than assumptions.",
-    "negotiation_tip": "Request removal of the penalty or limit repayment to evidenced costs with a cap and a declining schedule."
+    "negotiation_tip": "Request removal of the penalty or limit repayment to evidenced costs with a cap and a declining schedule.",
+    "match_conditions": [
+      {
+        "all_patterns": [
+          "\\b(?:penalty|repayment|payment|bond)\\b",
+          "\\b(?:unrelated to (?:documented )?training costs|not reduced|does not (?:reduce|decline)|regardless of (?:actual|documented) (?:costs|training))\\b"
+        ],
+        "none_patterns": [
+          "\\bno\\b.{0,20}\\b(?:departure penalty|service bond)\\b"
+        ]
+      }
+    ]
   },
   {
     "rule_id": "JOB-004",
@@ -85,9 +276,27 @@
     "category": "unilateral_change",
     "title": "Unilateral material policy or role changes",
     "severity": "medium",
-    "keywords": ["change your role", "sole discretion", "policy changes", "reduce compensation"],
+    "keywords": [
+      "change your role",
+      "sole discretion",
+      "policy changes",
+      "reduce compensation",
+      "change duties",
+      "change compensation"
+    ],
     "check_guidance": "Flag an employer's express power to materially change compensation, duties, work location, or contractual benefits without consent or a defined protective process. Do not flag routine administrative policy updates that cannot override signed terms, or material changes requiring written agreement.",
-    "negotiation_tip": "Request mutual written consent for material changes to pay, duties, location, and contractual benefits."
+    "negotiation_tip": "Request mutual written consent for material changes to pay, duties, location, and contractual benefits.",
+    "match_conditions": [
+      {
+        "all_patterns": [
+          "\\b(?:role|duties|compensation|salary|pay|work location|benefits)\\b",
+          "\\b(?:sole discretion|without\\b.{0,40}\\bconsent)\\b"
+        ],
+        "none_patterns": [
+          "\\b(?:changes|change)\\b.{0,70}\\brequire\\b.{0,30}\\b(?:mutual|written agreement)\\b"
+        ]
+      }
+    ]
   },
   {
     "rule_id": "JOB-005",
@@ -95,9 +304,40 @@
     "category": "notice_period",
     "title": "Asymmetric employee and employer notice",
     "severity": "medium",
-    "keywords": ["employee notice", "employer notice", "resignation", "termination notice"],
+    "keywords": [
+      "employee notice",
+      "employer notice",
+      "resignation",
+      "termination notice",
+      "notice"
+    ],
     "check_guidance": "Compare notice for ordinary termination in the same employment phase. Flag employee notice longer than twice employer notice, or immediate employer ordinary termination with employee notice required. Exclude separately defined serious misconduct and compare probation terms only with probation terms. Equal periods do not trigger.",
-    "negotiation_tip": "Ask for balanced ordinary notice obligations and clearly separate probation and serious-misconduct provisions."
+    "negotiation_tip": "Ask for balanced ordinary notice obligations and clearly separate probation and serious-misconduct provisions.",
+    "match_conditions": [
+      {
+        "all_patterns": [
+          "\\bnotice\\b"
+        ],
+        "greater_than": [
+          {
+            "left_pattern": "(?:\\b(?:the\\s+)?(?:employee|candidate)(?:\\s+[a-z])?\\s+(?:(?:(?:must|shall|will|may|agrees to)\\s+)?(?:give|provide)|gives|provides)\\s+(?:(?:to\\s+)?(?:the\\s+)?(?:employer)(?:\\s+[a-z])?\\s+)?(?:at least\\s+)?|\\b(?:the\\s+)?(?:employee|candidate)(?:\\s+[a-z])?\\s+(?:may|can|will|must|shall)\\s+(?:end|terminate)(?:\\s+(?:it|the tenancy|the employment|employment|the agreement))?\\s+(?:on|with)\\s+|\\bby\\s+(?:the\\s+)?(?:employee|candidate)(?:\\s+[a-z])?\\s+(?:to\\s+(?:the\\s+)?(?:employer)(?:\\s+[a-z])?\\s+)?(?:(?:of|on|with|requires?|is|must be|shall be|will be)\\s+)?)(?P<value>\\d+)\\s+days?\\b",
+            "right_pattern": "(?:\\b(?:the\\s+)?(?:employer)(?:\\s+[a-z])?\\s+(?:(?:(?:must|shall|will|may|agrees to)\\s+)?(?:give|provide)|gives|provides)\\s+(?:(?:to\\s+)?(?:the\\s+)?(?:employee|candidate)(?:\\s+[a-z])?\\s+)?(?:at least\\s+)?|\\b(?:the\\s+)?(?:employer)(?:\\s+[a-z])?\\s+(?:may|can|will|must|shall)\\s+(?:end|terminate)(?:\\s+(?:it|the tenancy|the employment|employment|the agreement))?\\s+(?:on|with)\\s+|\\bby\\s+(?:the\\s+)?(?:employer)(?:\\s+[a-z])?\\s+(?:to\\s+(?:the\\s+)?(?:employee|candidate)(?:\\s+[a-z])?\\s+)?(?:(?:of|on|with|requires?|is|must be|shall be|will be)\\s+)?)(?P<value>\\d+)\\s+days?\\b",
+            "multiplier": 2
+          }
+        ]
+      },
+      {
+        "all_patterns": [
+          "(?:^|[.;])\\s*(?:(?=[^.;]*\\b(?:for convenience|without (?:any )?cause|without (?:any )?breach|for any reason)\\b)|(?![^.;]*\\b(?:(?:only|solely|exclusively)\\s+(?:(?:for|upon|on)\\s+)?|(?:for|upon|following|in (?:the )?event of|in case of)\\s+)(?:(?:an?|the)\\s+)?(?:(?:serious|gross) misconduct|material breach|cause)\\b))[^.;]*?\\bemployer\\b[^.;]{0,90}\\b(?:immediately|without notice)\\b"
+        ],
+        "greater_than": [
+          {
+            "left_pattern": "(?:\\b(?:the\\s+)?(?:employee|candidate)(?:\\s+[a-z])?\\s+(?:(?:(?:must|shall|will|may|agrees to)\\s+)?(?:give|provide)|gives|provides)\\s+(?:(?:to\\s+)?(?:the\\s+)?(?:employer)(?:\\s+[a-z])?\\s+)?(?:at least\\s+)?|\\b(?:the\\s+)?(?:employee|candidate)(?:\\s+[a-z])?\\s+(?:may|can|will|must|shall)\\s+(?:end|terminate)(?:\\s+(?:it|the tenancy|the employment|employment|the agreement))?\\s+(?:on|with)\\s+|\\bby\\s+(?:the\\s+)?(?:employee|candidate)(?:\\s+[a-z])?\\s+(?:to\\s+(?:the\\s+)?(?:employer)(?:\\s+[a-z])?\\s+)?(?:(?:of|on|with|requires?|is|must be|shall be|will be)\\s+)?)(?P<value>\\d+)\\s+days?\\b",
+            "threshold": 0
+          }
+        ]
+      }
+    ]
   },
   {
     "rule_id": "GEN-001",
@@ -105,9 +345,34 @@
     "category": "unilateral_change_termination",
     "title": "One-sided termination or amendment rights",
     "severity": "high",
-    "keywords": ["terminate at any time", "without consent", "amend", "sole discretion"],
+    "keywords": [
+      "terminate at any time",
+      "without consent",
+      "amend",
+      "sole discretion",
+      "terminate"
+    ],
     "check_guidance": "Flag one party's right to terminate for convenience without reciprocal rights or reasonable notice, or to amend material terms without the other's consent or a penalty-free exit. Do not flag mutual termination rights or changes requiring both signatures. Read any notice and exit protections together with the grant of power.",
-    "negotiation_tip": "Request mutual termination rights with reasonable notice and written agreement for material amendments."
+    "negotiation_tip": "Request mutual termination rights with reasonable notice and written agreement for material amendments.",
+    "match_conditions": [
+      {
+        "all_patterns": [
+          "\\b(?:amend|change)\\b",
+          "\\b(?:sole discretion|without\\b.{0,50}\\bconsent)\\b"
+        ],
+        "none_patterns": [
+          "\\b(?:may not|cannot|must not)\\b.{0,30}\\b(?:amend|change)\\b",
+          "\\bneither (?:party|side) may\\b.{0,30}\\b(?:amend|change)\\b"
+        ]
+      },
+      {
+        "all_patterns": [
+          "\\bterminate\\b",
+          "\\b(?:immediately|at any time)\\b",
+          "\\b(?:no (?:corresponding|reciprocal)|without (?:reciprocal|mutual)|only (?:client|one party))\\b"
+        ]
+      }
+    ]
   },
   {
     "rule_id": "GEN-002",
@@ -115,9 +380,34 @@
     "category": "liability_indemnity",
     "title": "Unlimited liability or overbroad indemnification",
     "severity": "high",
-    "keywords": ["unlimited liability", "indemnify", "all losses", "regardless of fault"],
+    "keywords": [
+      "unlimited liability",
+      "indemnify",
+      "all losses",
+      "regardless of fault"
+    ],
     "check_guidance": "Flag expressly unlimited liability for ordinary contractual claims, or indemnification for all losses including those caused by the protected party's own fault. Do not flag a mutual, stated liability cap with fault-based, scoped indemnities. Read narrowly defined fraud or deliberate-misconduct exceptions separately; they alone do not trigger this rule.",
-    "negotiation_tip": "Request a proportionate mutual liability cap and indemnities limited to defined losses caused by the responsible party."
+    "negotiation_tip": "Request a proportionate mutual liability cap and indemnities limited to defined losses caused by the responsible party.",
+    "match_conditions": [
+      {
+        "all_patterns": [
+          "\\bunlimited liability\\b"
+        ],
+        "none_patterns": [
+          "\\bno unlimited liability\\b",
+          "\\bunlimited liability (?:only|solely) for (?:fraud|deliberate misconduct)\\b"
+        ]
+      },
+      {
+        "all_patterns": [
+          "\\bindemnif(?:y|ication)\\b",
+          "\\b(?:own negligence|regardless of fault)\\b"
+        ],
+        "none_patterns": [
+          "\\b(?:no|not required to) indemnif(?:y|ication)\\b"
+        ]
+      }
+    ]
   },
   {
     "rule_id": "GEN-003",
@@ -125,9 +415,28 @@
     "category": "auto_renewal",
     "title": "Automatic renewal without a clear cancellation process",
     "severity": "medium",
-    "keywords": ["automatically renew", "successive terms", "cancellation notice", "renewal reminder"],
+    "keywords": [
+      "automatically renew",
+      "successive terms",
+      "cancellation notice",
+      "renewal reminder",
+      "automatically renews",
+      "automatic renewal"
+    ],
     "check_guidance": "Flag automatic renewal when the agreement gives no cancellation deadline or channel, or expressly provides no advance reminder while imposing another fixed minimum term. Do not flag a non-renewing fixed term or clear renewal disclosure with a reminder, cancellation method, and stated deadline. A missing renewal clause alone is not a match.",
-    "negotiation_tip": "Request opt-in renewal or an advance reminder with a clear cancellation deadline and simple cancellation channel."
+    "negotiation_tip": "Request opt-in renewal or an advance reminder with a clear cancellation deadline and simple cancellation channel.",
+    "match_conditions": [
+      {
+        "all_patterns": [
+          "\\b(?:automatically renews?|automatic renewal)\\b",
+          "\\b(?:without (?:an? )?advance reminder|no (?:advance )?(?:renewal )?reminder|no cancellation (?:deadline|channel)|cancellation (?:deadline|channel) (?:is )?(?:not specified|unspecified))\\b"
+        ],
+        "none_patterns": [
+          "\\b(?:does not|will not|never) automatically renew\\b",
+          "\\bno automatic renewal\\b"
+        ]
+      }
+    ]
   },
   {
     "rule_id": "GEN-004",
@@ -135,9 +444,26 @@
     "category": "dispute_resolution",
     "title": "Mandatory arbitration or burdensome dispute venue",
     "severity": "medium",
-    "keywords": ["binding arbitration", "exclusive jurisdiction", "arbitrator", "venue"],
+    "keywords": [
+      "binding arbitration",
+      "exclusive jurisdiction",
+      "arbitrator",
+      "venue",
+      "arbitration"
+    ],
     "check_guidance": "Flag mandatory arbitration with one-sided arbitrator selection or costs, or an express requirement to attend a distant venue at one party's sole expense with no practical alternative. Do not treat arbitration or an unfamiliar place name alone as unfair. Mutual remote mediation and mutually chosen dispute procedures do not trigger; uncertain venue burden requires review.",
-    "negotiation_tip": "Ask for a mutually accessible venue or remote process, neutral selection, and balanced dispute costs."
+    "negotiation_tip": "Ask for a mutually accessible venue or remote process, neutral selection, and balanced dispute costs.",
+    "match_conditions": [
+      {
+        "all_patterns": [
+          "\\b(?:arbitration|arbitrator|venue)\\b",
+          "\\b(?:one sided arbitrator selection|sole expense|exclusive distant venue|unilaterally selects? the arbitrator)\\b"
+        ],
+        "none_patterns": [
+          "\\bno\\b[^.;]{0,100}\\b(?:mandatory arbitration|one sided arbitrator selection|exclusive distant venue)\\b"
+        ]
+      }
+    ]
   },
   {
     "rule_id": "GEN-005",
@@ -145,8 +471,41 @@
     "category": "fees_penalties",
     "title": "Undisclosed penalties or discretionary fee escalation",
     "severity": "high",
-    "keywords": ["additional fees", "penalty", "increase fees", "schedule supplied later"],
+    "keywords": [
+      "additional fees",
+      "penalty",
+      "increase fees",
+      "schedule supplied later",
+      "fees",
+      "penalties"
+    ],
     "check_guidance": "Flag binding charges whose amount or calculation is deferred to an unavailable schedule, penalties unrelated to a stated loss or cap, or discretionary price increases without a formula, notice, and penalty-free exit. Do not flag a fixed disclosed price or changes requiring mutual written approval. Silence about optional future services is not a hidden charge.",
-    "negotiation_tip": "Request a complete fee schedule, capped and explained penalties, and consent or a penalty-free exit before price changes."
+    "negotiation_tip": "Request a complete fee schedule, capped and explained penalties, and consent or a penalty-free exit before price changes.",
+    "match_conditions": [
+      {
+        "all_patterns": [
+          "\\b(?:fees?|charges?)\\b",
+          "\\b(?:schedule supplied later|unavailable schedule|undisclosed (?:fee )?schedule)\\b"
+        ],
+        "none_patterns": [
+          "\\bno\\b[^.;]{0,60}\\b(?:hidden schedules|undisclosed (?:fee )?schedule)\\b"
+        ]
+      },
+      {
+        "all_patterns": [
+          "\\b(?:penalties|penalty(?! free))\\b",
+          "\\bunrelated to (?:actual|documented) loss\\b"
+        ]
+      },
+      {
+        "all_patterns": [
+          "\\b(?:(?:increase|raise|revise)\\b.{0,30}\\b(?:fees?|charges?|prices?)|(?:fees?|charges?|prices?)\\b.{0,30}\\bincrease)\\b",
+          "\\b(?:sole discretion|without notice|without consent)\\b"
+        ],
+        "none_patterns": [
+          "\\b(?:may not|cannot|must not)\\b.{0,30}\\b(?:increase|raise|revise)\\b"
+        ]
+      }
+    ]
   }
 ]

@@ -25,11 +25,11 @@ def test_all_fifteen_playbook_rules_validate_without_changes():
     assert Counter(rule.document_type for rule in rules) == {
         "rental_agreement": 5, "job_offer": 5, "general_agreement": 5,
     }
-    assert [rule.model_dump() for rule in rules] == RULES
+    assert [rule.model_dump(exclude_unset=True) for rule in rules] == RULES
 
 
 @pytest.mark.parametrize(("field", "value"), [
-    ("document_type", "nda"),
+    ("document_type", "not a valid identifier"),
     ("severity", "critical"),
     ("rule_id", 123),
     ("title", " \n"),
@@ -75,7 +75,7 @@ def test_nested_response_round_trips_as_json_with_strict_uuid_and_datetime():
 
 
 @pytest.mark.parametrize("changes", [
-    {"document_type": "unknown"}, {"overall_risk_score": -1},
+    {"document_type": "unknown type"}, {"overall_risk_score": -1},
     {"overall_risk_score": "3"}, {"overall_risk_score": True},
     {"created_at": datetime(2027, 1, 1)},
 ])
