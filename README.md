@@ -8,10 +8,11 @@ Important terms can be hard to spot in dense agreements. ClauseLens aims to
 extract relevant clauses and apply transparent, deterministic checks to help
 people understand potential concerns. It is intended as an informational aid.
 
-The Day 5 API accepts UTF-8 text and text-based PDF uploads, runs the deterministic
-audit engine, and stores results in memory for retrieval. Tier 1 covers rental
+The Day 6 API accepts UTF-8 text and text-based PDF uploads, runs the deterministic
+audit engine, and persists results through SQLAlchemy. Tier 1 covers rental
 agreements and job offers; a general-agreement playbook provides Tier 2 fallback.
-Live persistence, retrieval augmentation, and LLM integration remain planned.
+Docker Compose provides PostgreSQL with pgvector; Alembic manages the schema.
+Retrieval augmentation, vector generation, and LLM integration remain planned.
 Current matching is a limited heuristic, not a legal assessment.
 
 ## Planned lifecycle
@@ -27,13 +28,34 @@ Current matching is a limited heuristic, not a legal assessment.
 
 ## Local setup
 
-Prerequisites: Python 3.12+ and uv.
+Prerequisites: Python 3.12+ and uv; Docker Compose for the local PostgreSQL API.
+Docker is not required for tests.
 
 ```powershell
 uv sync
-Copy-Item .env.example .env
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+```
+
+Edit `.env` before starting services: set a local `POSTGRES_PASSWORD` and put the
+same password, URL-encoded, into `DATABASE_URL`. Keep the database name, user, and
+port consistent with `POSTGRES_DB`, `POSTGRES_USER`, and `POSTGRES_PORT`.
+`.env.example` deliberately contains no usable password. Existing `.env` files
+need the new `POSTGRES_*` fields added; never commit local credentials.
+
+```powershell
+docker compose up -d --wait
+uv run alembic upgrade head
+uv run python -m app.services.seed
 uv run uvicorn app.main:app --reload
 ```
+
+`--wait` waits for the `pg_isready` healthcheck. If using `docker compose up -d`,
+wait for `docker compose ps` to show a healthy database before running Alembic.
+The initial migration enables `vector` on PostgreSQL and creates all four tables.
+The named volume retains data across container restarts. No tables are created
+at application import/startup. Seed commands can be repeated: they upsert rule
+metadata without creating duplicate IDs. Saves also seed current metadata in
+their transaction; runtime matching conditions still come from JSON playbooks.
 
 `GET http://127.0.0.1:8000/health` returns
 `{"status": "ok", "service": "clauselens"}`.
@@ -52,12 +74,17 @@ malformed UUIDs return 422. Uploads are limited to 5 MiB and PDFs to 100 pages;
 every PDF page must contain readable text. Image-only, mixed text/blank-image,
 encrypted, and corrupt PDFs are rejected; OCR is not included.
 
-The default audit store is local to one process and clears on restart. Identical
-extracted text uses the engine's existing content-derived ID; another upload of
-that text replaces the previous result for that ID. This is a local development
-API without authentication or cross-worker persistence. `get_audit_store` is the
-dependency to replace with a PostgreSQL adapter in Day 6. No database or Redis is
-required to run the API or its tests.
+The default API repository persists to `DATABASE_URL`; results survive application
+restarts. Identical extracted text uses the engine's existing content-derived ID;
+another upload replaces that audit and its children in one transaction. This is
+a local development API without authentication or document ownership yet.
+Unavailable storage returns a safe 503 without SQL diagnostics.
+
+`AuditRepository` exposes `save_audit(result, raw_text, clauses)` and
+`get_audit(document_id)`. Tests override `get_audit_repository` from
+`app.api.dependencies` with the Day 5 in-memory adapter or a SQLite-backed
+repository. Default API POST/GET requests need a migrated database, while `/health`,
+the offline engine, and pytest require no live PostgreSQL or Redis.
 
 ```powershell
 uv run ruff check .
@@ -74,7 +101,8 @@ Importing the database module constructs an engine and session factory without
 connecting or creating tables. No service provisioning or migrations run
 automatically. Tests use in-memory SQLite and require no running PostgreSQL or
 Redis. SQLite substitutes JSON for the nullable vector placeholder; production
-PostgreSQL uses pgvector, whose extension must be provisioned separately later.
+PostgreSQL uses pgvector, enabled by the initial migration. Embeddings remain null;
+no embedding model or generation calls are included.
 
 `chunk_contract_text` uses zero-based Unicode character offsets with exclusive
 ends. Each chunk's text includes its heading and separator whitespace exactly as

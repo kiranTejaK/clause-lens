@@ -18,6 +18,7 @@ from app.schemas.contract import (
 )
 from app.services._text import contains_phrase, normalize_for_search
 from app.services.chunker import chunk_contract_text
+from app.services.identity import clause_id_for
 from app.services.playbook import get_rules_for_type, load_playbook
 from app.services.router import classify_document_type
 
@@ -26,13 +27,6 @@ _SEVERITY_WEIGHTS = {"high": 25, "medium": 12, "low": 5}
 
 def _document_id(raw_text: str) -> UUID:
     return uuid5(NAMESPACE_URL, "clauselens:offline-document:" + raw_text)
-
-
-def _clause_id(document_id: UUID, clause: ClauseChunk) -> UUID:
-    return uuid5(
-        document_id,
-        f"clause:{clause.clause_index}:{clause.start_offset}:{clause.end_offset}",
-    )
 
 
 def _number(text: str, pattern: str) -> int | None:
@@ -119,7 +113,7 @@ def match_clauses_against_playbook(
                 for condition in rule.match_conditions
             ):
                 continue
-            clause_id = _clause_id(document_id, clause)
+            clause_id = clause_id_for(document_id, clause)
             findings.append(AuditFindingSchema(
                 id=uuid5(clause_id, rule.rule_id), document_id=document_id,
                 clause_id=clause_id, rule_id=rule.rule_id, severity=rule.severity,

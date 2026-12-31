@@ -11,6 +11,7 @@ pending links after the corresponding commit or pull request exists.
 | 2026-12-29 | Day 4 — Build & Test | Implement validated playbook loading, two-tier routing, data-driven pattern/keyword matching with exact citations, capped scoring, and golden evaluation | Deterministic service implementation, declarative rule design, regression testing, terminal validation | GPT-6; reasoning effort not exposed by runtime | Keep matching offline and independent of persistence/LLMs; use JSON predicates instead of per-type evaluator branches; test exact positive and negative expectations without modifying synthetic contracts or golden labels | Pending commit/PR |
 | 2026-12-29 | Day 4 — Review follow-up | Address @codex review findings: preserve substantive numbered provisions, scope lock-in duration captures, discover routing types/signals from JSON playbooks; second P2 fix binds RENT-002 and JOB-005 notice durations to the giver rather than the recipient | Review-driven fixes, regression testing, configuration/schema integration, terminal validation | GPT-6; reasoning effort not exposed by runtime | Keep exact citations and party attribution correct; remove fixed-type schema/router barriers; replace loose party-to-number scans with explicit notice-giving actions or by-party wording. Continue on feat/models-and-chunker as directed | Pending commit/PR |
 | 2026-12-30 | Day 5 — Build & Test | Expose synchronous v1 audit/read endpoints, add TXT/PDF extraction and typed errors, introduce an injectable in-memory store, and test upload/retrieval/log privacy | API implementation, dependency management, integration testing, synthetic PDF generation, terminal validation | GPT-6; reasoning effort not exposed by runtime | Keep endpoint schemas stable for a future PostgreSQL adapter; exercise readable and unreadable uploads without live services; restrict application logs to metrics and safe reason codes | Pending commit/PR |
+| 2026-12-31 | Day 6 — Build & Test | Add pgvector/PostgreSQL Compose, initial Alembic migration, SQLAlchemy audit repository, idempotent rule seeding, and SQLite persistence/API tests | Repository implementation, schema migration authoring, transaction testing, dependency injection, terminal validation | GPT-6; reasoning effort not exposed by runtime | Keep HTTP contracts stable while adding atomic persistence; validate real migrations and round-trips offline, with native conflict-safe metadata upserts and no LLM/vector generation or Redis | Pending commit/PR |
 
 Day 1 validation: `uv run ruff check .` passed; `uv run pytest` passed (1 test)
 on Python 3.14.2. The test run emitted one upstream Starlette deprecation warning
@@ -126,3 +127,23 @@ completion events contain metrics only; rejection events contain safe reason
 codes. No live database, Redis, LLM, or external document source is used. The
 existing feat/models-and-chunker branch was reused and fast-forwarded to merged
 Day 4 main; this task did not create a new branch, commit, or push.
+
+Day 6 validation: `uv sync` added Alembic/Mako/MarkupSafe; psycopg[binary] was
+already present. `uv run ruff check .` passed and `uv run pytest` with
+`UV_OFFLINE=1` passed all 234 tests on Python 3.14.2. The existing upstream
+Starlette TestClient warning remains. Native seeding inserts/updates 15 rules
+without duplicate IDs and leaves commit to the caller. All three golden audits
+round-trip across separate SQLite sessions with identical strict response JSON,
+including exact clauses/citations and UTC timestamps. Replacement, rollback on
+failed replacement, bad source references, repository/session HTTP overrides,
+and safe 503 logging behavior are covered.
+
+Repository tests apply revision 0001 rather than create_all, compare the migrated
+schema against Base.metadata, and run downgrade/upgrade. PostgreSQL SQL renders
+offline with vector extension/VECTOR/JSONB; SQLite uses JSON for the placeholder.
+Compose configuration validation passed using a temporary synthetic environment
+password and `.env.example`, without displaying credentials. No PostgreSQL
+container was started, so live PostgreSQL/vector behavior remains unverified.
+No Redis, LLM, or embedding generation was added. feat/models-and-chunker was
+reused and fast-forwarded to merged Day 5 main; no new branch, commit, or push
+was created for this task.

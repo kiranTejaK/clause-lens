@@ -13,6 +13,7 @@ from pypdf.generic import (
     NumberObject,
 )
 
+from app.api.dependencies import get_audit_repository
 from app.main import app
 from app.services import extractor
 from app.services.extractor import ExtractionError, extract_text_from_upload
@@ -32,8 +33,9 @@ EXPECTED = json.loads((FIXTURES / "expected_findings.json").read_text(encoding="
 @pytest.fixture(autouse=True)
 def isolated_store():
     clear_store()
+    app.dependency_overrides[get_audit_repository] = get_audit_store
     yield
-    app.dependency_overrides.pop(get_audit_store, None)
+    app.dependency_overrides.pop(get_audit_repository, None)
     clear_store()
 
 
@@ -246,7 +248,7 @@ def test_store_defensive_copies_and_clear():
 
 def test_store_adapter_can_be_replaced_through_dependency(client):
     replacement = InMemoryAuditResultStore()
-    app.dependency_overrides[get_audit_store] = lambda: replacement
+    app.dependency_overrides[get_audit_repository] = lambda: replacement
     response = client.post(
         "/api/v1/documents/audit", files={"file": ("synthetic.txt", b"Some text.")},
     )

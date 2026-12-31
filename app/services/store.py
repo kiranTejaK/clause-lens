@@ -3,7 +3,7 @@
 from threading import Lock
 from typing import Protocol
 
-from app.schemas.contract import DocumentAuditResponse
+from app.schemas.contract import ClauseChunk, DocumentAuditResponse
 
 
 class AuditResultStore(Protocol):
@@ -29,6 +29,15 @@ class InMemoryAuditResultStore:
     def clear_store(self) -> None:
         with self._lock:
             self._results.clear()
+
+    def save_audit(
+        self, result: DocumentAuditResponse, raw_text: str, clauses: list[ClauseChunk],
+    ) -> DocumentAuditResponse:
+        self.save_audit_result(result)
+        return result.model_copy(deep=True)
+
+    def get_audit(self, document_id: str) -> DocumentAuditResponse | None:
+        return self.get_audit_result(document_id)
 
 
 _default_store = InMemoryAuditResultStore()
