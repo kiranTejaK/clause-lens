@@ -1,9 +1,61 @@
 # ClauseLens architecture — Day 2 plan
 
-Status: the Day 2 target design, with the Day 3–5 subsets noted below. The
+Status: the Day 2 target design, with the Day 3–6 subsets noted below. The
 application exposes `/health` and synchronous v1 audit upload/read endpoints.
-The offline engine, TXT/PDF extraction, and in-memory result store are implemented.
-Retrieval augmentation, live persistence, and LLM integration remain planned.
+The offline engine, TXT/PDF extraction, SQLAlchemy repository, migrations, and
+offline in-memory adapter are implemented. Retrieval augmentation, vector
+generation, and LLM integration remain planned.
+
+## Day 6 persistence boundary
+
+The unchanged synchronous HTTP routes now depend on `get_audit_repository` from
+`app/api/dependencies.py`. It composes a request-scoped SQLAlchemy session with
+`SqlAlchemyAuditRepository`. `AuditRepository` has two methods:
+`save_audit(result, raw_text, clauses) -> DocumentAuditResponse` and
+`get_audit(document_id) -> DocumentAuditResponse | None`. The Day 5 in-memory
+adapter supports both methods and remains the default override in offline API
+tests; its original convenience functions remain available for compatibility.
+
+Saving validates exact source slices and finding-to-clause references, upserts
+playbook metadata, and writes the document, all clauses, and all findings in one
+transaction. Replacement of an existing content-derived audit ID deletes its
+old children before inserting the new snapshot. Any SQLAlchemy failure rolls
+back the whole operation. The repository owns save commit/rollback; the HTTP
+dependency owns session lifetime. GET reconstructs ordered strict schemas from
+stored rows, including stored citations, tips, scores, IDs, and timestamps.
+UTC timezone information is restored for SQLite's naive datetime reads.
+
+Clause UUID calculation is shared between matching and persistence so repeated
+clause text does not create ambiguous finding links. Same-document composite
+foreign keys remain enforced. Storage failures become a generic HTTP 503 and a
+metadata-only warning, without logging raw SQL parameters or driver diagnostics.
+Normal success and validation response signatures remain unchanged.
+
+`seed_playbook_rules` validates discovered JSON playbooks and uses native
+PostgreSQL/SQLite `ON CONFLICT (rule_id) DO UPDATE`. It updates the existing ORM
+metadata columns, returns the number of processed rules, and leaves commit to
+the caller. The CLI commits explicitly; repository saves seed within their own
+transaction. JSON remains the authority for routing signals and match conditions;
+these executable configuration fields are not duplicated in the current metadata
+table. Immutable playbook version snapshots remain deferred.
+
+`docker-compose.yml` defines only PostgreSQL 16 with pgvector, a loopback-bound
+port, a named data volume, and a `pg_isready` healthcheck. Credentials come from
+the user's untracked environment. Alembic reads `app.core.config.settings`, not
+a hardcoded INI URL, and targets `Base.metadata` exported from `app.models`.
+Revision `0001` explicitly creates all four tables, indexes, checks, and foreign
+keys; it runs `CREATE EXTENSION IF NOT EXISTS vector` only on PostgreSQL. SQLite
+uses JSON for the nullable vector placeholder. Downgrade drops the application
+tables while leaving the shared extension installed. No migrations run on import.
+
+Offline verification applies the actual migration to in-memory SQLite, compares
+the resulting schema with ORM metadata, exercises downgrade/upgrade, and renders
+PostgreSQL SQL without a server. Integration tests use both repository and session
+dependency overrides. These checks do not verify a live PostgreSQL server or
+vector operations. Neither Redis caching nor LLM/embedding calls are introduced.
+
+References: [Alembic migration environments](https://alembic.sqlalchemy.org/en/latest/tutorial.html)
+and [SQLAlchemy upserts](https://docs.sqlalchemy.org/en/20/orm/queryguide/dml.html#orm-upsert-statements).
 
 ## Day 5 HTTP and extraction boundary
 
@@ -30,16 +82,15 @@ oversized file. PDFs may contain at most 100 pages. These are application-level
 checks after multipart parsing; deployment-level body limits, parsing timeouts,
 and PDF decompression resource isolation remain future work.
 
-`AuditResultStore` is a two-method protocol (`save_audit_result`,
+The historical Day 5 `AuditResultStore` is a two-method protocol (`save_audit_result`,
 `get_audit_result`), supplied by the `get_audit_store` FastAPI dependency. The
-default `InMemoryAuditResultStore` protects its UUID-string dictionary with a
+Day 5 `InMemoryAuditResultStore` protects its UUID-string dictionary with a
 lock and deep-copies values on save/read. `clear_store` resets the default test
-store. Day 6 can supply a SQLAlchemy-backed dependency without changing the route
-URLs or response model. The API imports no ORM/database module and opens no
-PostgreSQL or Redis connections. CPU/file processing runs in synchronous route
+store. Day 6 now supplies the SQLAlchemy-backed repository dependency described
+above without changing route URLs or response models. CPU/file processing runs in synchronous route
 functions rather than blocking the async event loop.
 
-Results are process-local, volatile, and not shared across workers. Re-uploading
+In the optional memory adapter, results are process-local and volatile. Re-uploading
 identical extracted text replaces the result under its existing engine-derived
 ID; production upload identity and ownership remain deferred. Authentication is
 not implemented, so this stage is for local synthetic-fixture development.

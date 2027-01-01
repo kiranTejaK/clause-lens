@@ -22,6 +22,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
+from app.core.filenames import MAX_FILENAME_LENGTH
 
 
 class Document(Base):
@@ -31,7 +32,7 @@ class Document(Base):
     )
 
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid4)
-    filename: Mapped[str] = mapped_column(String(255))
+    filename: Mapped[str] = mapped_column(String(MAX_FILENAME_LENGTH))
     document_type: Mapped[str] = mapped_column(String(64))
     raw_text: Mapped[str] = mapped_column(Text)
     overall_risk_score: Mapped[int | None] = mapped_column(default=None)
