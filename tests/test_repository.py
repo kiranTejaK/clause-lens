@@ -17,6 +17,7 @@ from alembic import command
 from app.api.dependencies import get_audit_repository
 from app.core import config as application_config
 from app.core.database import get_db
+from app.core.filenames import MAX_FILENAME_LENGTH, FilenameValidationError
 from app.main import app
 from app.models import AuditFinding, Base, Clause, Document, PlaybookRule
 from app.services.matcher import audit_contract_text
@@ -162,6 +163,54 @@ def test_repository_returns_none_for_unknown_or_invalid_id(sqlite_engine):
         repository = SqlAlchemyAuditRepository(db)
         assert repository.get_audit(str(uuid4())) is None
         assert repository.get_audit("not-a-uuid") is None
+
+
+@pytest.mark.parametrize("filename", [
+    "n" * 252 + ".txt",
+    "C:\\synthetic\\path\\" + "n" * 252 + ".txt",
+])
+def test_repository_enforces_varchar_255_before_database_writes(
+    sqlite_engine, filename,
+):
+    assert Document.__table__.c.filename.type.length == MAX_FILENAME_LENGTH == 255
+    raw_text, result = audited_fixture()
+    result.filename = filename
+    with Session(sqlite_engine) as db:
+        with pytest.raises(FilenameValidationError, match="at most 255 characters"):
+            SqlAlchemyAuditRepository(db).save_audit(result, raw_text, result.clauses)
+        assert db.scalar(select(func.count()).select_from(Document)) == 0
+        assert db.scalar(select(func.count()).select_from(PlaybookRule)) == 0
+
+
+@pytest.mark.parametrize(("filename", "expected"), [
+    ("n" * 251 + ".txt", "n" * 251 + ".txt"),
+    ("é" * 251 + ".txt", "é" * 251 + ".txt"),
+    ("/" + "synthetic-directory/" * 25 + " report.txt ", "report.txt"),
+    (r"C:\synthetic\path\report.txt", "report.txt"),
+])
+def test_repository_normalizes_basename_and_accepts_255_characters(
+    sqlite_engine, filename, expected,
+):
+    raw_text, result = audited_fixture()
+    result.filename = filename
+    with Session(sqlite_engine) as db:
+        repository = SqlAlchemyAuditRepository(db)
+        saved = repository.save_audit(result, raw_text, result.clauses)
+        assert saved.filename == expected
+        assert result.filename == filename
+        assert repository.get_audit(str(result.id)) == saved
+        assert db.get(Document, result.id).filename == expected
+
+
+def test_invalid_filename_replacement_preserves_existing_audit(sqlite_engine):
+    raw_text, result = audited_fixture()
+    invalid = result.model_copy(update={"filename": "n" * 252 + ".txt"})
+    with Session(sqlite_engine) as db:
+        repository = SqlAlchemyAuditRepository(db)
+        repository.save_audit(result, raw_text, result.clauses)
+        with pytest.raises(FilenameValidationError):
+            repository.save_audit(invalid, raw_text, invalid.clauses)
+        assert repository.get_audit(str(result.id)) == result
 
 
 def test_get_through_sqlalchemy_repository_dependency_override(

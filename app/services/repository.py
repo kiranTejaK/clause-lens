@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, selectinload
 
+from app.core.filenames import normalize_filename
 from app.models import AuditFinding, Clause, Document
 from app.schemas.contract import AuditFindingSchema, ClauseChunk, DocumentAuditResponse
 from app.services.identity import clause_id_for
@@ -39,6 +40,9 @@ class SqlAlchemyAuditRepository:
         raw_text: str,
         clauses: list[ClauseChunk],
     ) -> DocumentAuditResponse:
+        # Validate before seeding/deleting/writing; this is a client-data failure,
+        # not a SQL/storage outage. SQLite itself does not enforce VARCHAR sizes.
+        filename = normalize_filename(result.filename)
         if clauses != result.clauses:
             raise ValueError("persisted clauses must match the audit response")
         chunks = {clause_id_for(result.id, clause): clause for clause in clauses}
@@ -64,7 +68,7 @@ class SqlAlchemyAuditRepository:
                 self.db.flush()
             document = Document(
                 id=result.id,
-                filename=result.filename,
+                filename=filename,
                 document_type=result.document_type,
                 raw_text=raw_text,
                 overall_risk_score=result.overall_risk_score,
@@ -82,7 +86,7 @@ class SqlAlchemyAuditRepository:
         except SQLAlchemyError:
             self.db.rollback()
             raise AuditRepositoryError("Audit persistence failed.") from None
-        return result.model_copy(deep=True)
+        return result.model_copy(update={"filename": filename}, deep=True)
 
     def get_audit(self, document_id: str) -> DocumentAuditResponse | None:
         try:

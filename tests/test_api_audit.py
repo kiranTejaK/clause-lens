@@ -14,6 +14,7 @@ from pypdf.generic import (
 )
 
 from app.api.dependencies import get_audit_repository
+from app.core.filenames import FilenameValidationError
 from app.main import app
 from app.services import extractor
 from app.services.extractor import ExtractionError, extract_text_from_upload
@@ -204,6 +205,65 @@ def test_invalid_override_returns_422(client, override):
 
 def test_missing_upload_returns_422(client):
     assert client.post("/api/v1/documents/audit").status_code == 422
+
+
+@pytest.mark.parametrize("filename", [
+    "n" * 252 + ".txt",
+    "/synthetic/path/" + "n" * 252 + ".txt",
+])
+def test_filename_over_255_characters_returns_422(client, filename):
+    response = client.post(
+        "/api/v1/documents/audit",
+        files={"file": (filename, b"Synthetic agreement text.")},
+    )
+    assert response.status_code == 422
+    assert response.json() == {
+        "detail": "Filename must contain at most 255 characters.",
+    }
+    assert filename not in response.text
+
+
+@pytest.mark.parametrize(("filename", "expected"), [
+    ("n" * 251 + ".txt", "n" * 251 + ".txt"),
+    ("é" * 251 + ".txt", "é" * 251 + ".txt"),
+    ("e\u0301" * 251 + ".txt", "é" * 251 + ".txt"),
+    ("/" + "synthetic-directory/" * 25 + " report.txt ", "report.txt"),
+    (r"C:\synthetic\path\report.txt", "report.txt"),
+])
+def test_upload_uses_normalized_basename_and_character_limit(
+    client, filename, expected,
+):
+    response = client.post(
+        "/api/v1/documents/audit",
+        files={"file": (filename, b"Synthetic agreement text.")},
+    )
+    assert response.status_code == 200
+    result = response.json()
+    assert result["filename"] == expected
+    assert client.get(f"/api/v1/documents/{result['id']}").json() == result
+
+
+def test_extractor_reports_typed_filename_validation_error():
+    with pytest.raises(ExtractionError) as error:
+        extract_text_from_upload("n" * 252 + ".txt", b"Synthetic text.")
+    assert error.value.code == "invalid_filename"
+    assert str(error.value) == "Filename must contain at most 255 characters."
+
+
+def test_repository_filename_validation_failure_is_422_not_503(client):
+    class InvalidFilenameRepository:
+        def save_audit(self, result, raw_text, clauses):
+            raise FilenameValidationError(
+                "Filename must contain at most 255 characters.",
+            )
+
+    app.dependency_overrides[get_audit_repository] = lambda: InvalidFilenameRepository()
+    response = client.post(
+        "/api/v1/documents/audit",
+        files={"file": ("synthetic.txt", b"Synthetic agreement text.")},
+    )
+    assert response.status_code == 422
+    assert response.json()["detail"] == "Filename must contain at most 255 characters."
 
 
 def test_file_size_limit_is_checked(client, monkeypatch):

@@ -5,6 +5,8 @@ from pathlib import PurePath
 
 from pypdf import PdfReader
 
+from app.core.filenames import FilenameValidationError, normalize_filename
+
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 MAX_PDF_PAGES = 100
 
@@ -17,7 +19,15 @@ class ExtractionError(ValueError):
         super().__init__(message)
 
 
+def normalize_upload_filename(filename: str) -> str:
+    try:
+        return normalize_filename(filename)
+    except FilenameValidationError as error:
+        raise ExtractionError("invalid_filename", str(error)) from None
+
+
 def extract_text_from_upload(filename: str, content: bytes) -> str:
+    filename = normalize_upload_filename(filename)
     extension = PurePath(filename).suffix.lower()
     if extension not in {".txt", ".pdf"}:
         raise ExtractionError(

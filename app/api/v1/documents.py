@@ -8,11 +8,13 @@ import structlog
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 
 from app.api.dependencies import get_audit_repository
+from app.core.filenames import FilenameValidationError
 from app.schemas.contract import DocumentAuditResponse, DocumentType
 from app.services.extractor import (
     MAX_UPLOAD_BYTES,
     ExtractionError,
     extract_text_from_upload,
+    normalize_upload_filename,
 )
 from app.services.matcher import audit_contract_text
 from app.services.playbook import get_rules_for_type, load_playbook
@@ -31,8 +33,8 @@ def audit_document(
 ) -> DocumentAuditResponse:
     started = perf_counter()
     content = file.file.read(MAX_UPLOAD_BYTES + 1)
-    filename = file.filename or ""
     try:
+        filename = normalize_upload_filename(file.filename or "")
         text = extract_text_from_upload(filename, content)
     except ExtractionError as error:
         logger.info(
@@ -53,6 +55,9 @@ def audit_document(
     result = audit_contract_text(filename, text, document_type_override)
     try:
         result = repository.save_audit(result, text, result.clauses)
+    except FilenameValidationError as error:
+        logger.info("audit_upload_rejected", reason="invalid_filename")
+        raise HTTPException(status_code=422, detail=str(error)) from None
     except AuditRepositoryError:
         logger.warning("audit_storage_unavailable", operation="save")
         raise HTTPException(
