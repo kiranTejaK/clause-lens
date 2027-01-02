@@ -1,10 +1,11 @@
 """Audit persistence adapters. Repository saves own commit/rollback boundaries."""
 
+import math
 from datetime import UTC
 from typing import Protocol
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, selectinload
 
@@ -12,6 +13,7 @@ from app.core.filenames import normalize_filename
 from app.models import AuditFinding, Clause, Document
 from app.schemas.contract import AuditFindingSchema, ClauseChunk, DocumentAuditResponse
 from app.services.identity import clause_id_for
+from app.services.retrieval import ScoredClause, cosine_search
 from app.services.seed import seed_playbook_rules
 
 
@@ -33,6 +35,41 @@ class AuditRepositoryError(RuntimeError):
 class SqlAlchemyAuditRepository:
     def __init__(self, db: Session) -> None:
         self.db = db
+
+    def search_clause_embeddings(
+        self, document_id: UUID, query_vector: list[float], top_k: int = 5,
+    ) -> list[ScoredClause]:
+        """Search stored, compatible embeddings within a single document."""
+        norm = math.hypot(*query_vector)
+        if not norm or top_k <= 0:
+            return []
+        if not math.isfinite(norm):
+            raise ValueError("Expected a finite query vector.")
+        filters = (Clause.document_id == document_id, Clause.embedding.is_not(None))
+        try:
+            if self.db.get_bind().dialect.name == "postgresql":
+                distance = Clause.embedding.cosine_distance(query_vector)
+                stmt = (
+                    select(Clause, distance).where(
+                        *filters,
+                        func.vector_dims(Clause.embedding) == len(query_vector),
+                        func.vector_norm(Clause.embedding) > 0,
+                    )
+                    .order_by(distance, Clause.clause_index).limit(top_k)
+                )
+                return [
+                    ScoredClause(ClauseChunk.model_validate(row), 1.0 - dist)
+                    for row, dist in self.db.execute(stmt)
+                ]
+            vectors = [
+                (ClauseChunk.model_validate(row), row.embedding)
+                for row in self.db.scalars(select(Clause).where(*filters))
+                if row.embedding is not None and len(row.embedding) == len(query_vector)
+            ]
+            return cosine_search(query_vector, vectors, top_k)
+        except SQLAlchemyError:
+            self.db.rollback()
+            raise AuditRepositoryError("Clause retrieval failed.") from None
 
     def save_audit(
         self,

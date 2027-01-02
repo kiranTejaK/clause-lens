@@ -61,6 +61,21 @@ def audited_fixture(filename="rental_agreement_sample.txt"):
     return raw_text, audit_contract_text(filename, raw_text)
 
 
+def test_search_stored_vectors_with_sqlite(sqlite_engine):
+    with Session(sqlite_engine) as db:
+        repository = SqlAlchemyAuditRepository(db)
+        raw, audit = audited_fixture()
+        repository.save_audit(audit, raw, audit.clauses)
+        rows = db.get(Document, audit.id).clauses
+        for row, vector in zip(rows, ([1, 1], [0, 0], [3], [4, 0])):
+            row.embedding = vector
+        db.flush()
+        results = repository.search_clause_embeddings(audit.id, [2, 0])
+        assert [r.clause for r in results] == [audit.clauses[3], audit.clauses[0]]
+        assert results[0].score == pytest.approx(1.0)
+        assert repository.search_clause_embeddings(uuid4(), [2, 0]) == []
+
+
 def test_seed_is_idempotent_and_updates_existing_rows(sqlite_engine, tmp_path):
     with Session(sqlite_engine) as db:
         assert seed_playbook_rules(db) == 15
